@@ -346,9 +346,26 @@ static int psa_is_dh_key_size_valid(size_t bits)
  * Only ML-DSA-87 is supported.
  */
 #if defined(PSA_WANT_KEY_TYPE_ML_DSA_PUBLIC_KEY)
-static psa_status_t psa_validate_ml_dsa_public_key_bits(size_t data_length,
-                                                        size_t *bits)
+static psa_status_t psa_validate_ml_dsa_key_bits(psa_key_type_t type,
+                                                 size_t data_length,
+                                                 size_t *bits)
 {
+    if (PSA_KEY_TYPE_IS_KEY_PAIR(type)) {
+#if defined(PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_IMPORT)
+        if (data_length == PSA_KEY_EXPORT_ML_DSA_KEY_PAIR_SIZE) {
+            switch (*bits) {
+                case 0:
+                    return PSA_ERROR_INVALID_ARGUMENT;
+#if defined(PSA_WANT_ML_DSA_87)
+                case 87:
+                    return PSA_SUCCESS;
+#endif /* PSA_WANT_ML_DSA_87 */
+            }
+        }
+#endif /* PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_IMPORT */
+        return PSA_ERROR_NOT_SUPPORTED;
+    }
+
 #if defined(PSA_WANT_ML_DSA_87)
     if (data_length == PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(87)) {
         if (*bits == 0) {
@@ -749,7 +766,8 @@ psa_status_t psa_import_key_into_slot(
                 return PSA_ERROR_BUFFER_TOO_SMALL;
             }
 
-            status = psa_validate_ml_dsa_public_key_bits(data_length, bits);
+            status = psa_validate_ml_dsa_key_bits(type,
+                                                  data_length, bits);
             if (status != PSA_SUCCESS) {
                 return status;
             }
