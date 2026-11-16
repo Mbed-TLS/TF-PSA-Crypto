@@ -1,0 +1,5 @@
+Bugfix
+   * Fix the build with Clang in strict C99 mode with -pedantic -Werror on
+     platforms with a recent Glibc, such as Ubuntu 26.04, where strstr() and
+     similar functions are macros that use _Generic, which is a C11 feature.
+     Fixes #907.
