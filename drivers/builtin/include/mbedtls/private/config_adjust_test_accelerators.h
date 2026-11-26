@@ -4,15 +4,12 @@
  *
  * This is an internal header for test purposes only. Do not include it directly.
  *
- * The purpose of this header is to keep executing as long as necessary some
- * driver-only related unit test cases when running the test_psa_crypto_drivers
- * all.sh component (namely test cases in test_suite_block_cipher and
- * test_suite_md.psa). It is expected that as the 4.x work progress these test
- * cases will not be necessary anymore and:
- * . test_psa_crypto_drivers scope is restricted to running the
- *   test_suite_psa_crypto_driver_wrappers test suite: test of the dispatch to
- *   drivers and fallbacks.
- * . this file can be removed.
+ * The test_psa_crypto_drivers all.sh component uses this header to enable
+ * wrapper test cases that explicitly depend on MBEDTLS_PSA_ACCEL_* macros,
+ * including EC key generation, MAC and hash driver tests. It also enables
+ * PSA dispatch paths exercised by test_suite_block_cipher and test_suite_md.
+ * Restricting the component to test_suite_psa_crypto_driver_wrappers would
+ * therefore not by itself make this header unnecessary.
  *
  * This header is used as part of a build containing all the built-in drivers
  * and all the transparent test drivers as wrappers around the built-in
@@ -21,13 +18,12 @@
  * and defining PSA_CRYPTO_DRIVER_TEST when building
  * (make CFLAGS="-DPSA_CRYPTO_DRIVER_TEST ...").
  *
- * The purpose of this header is to declare the transparent test drivers as
- * accelerators just after infering the built-in drivers
- * (crypto_adjust_config_enable_builtins.h). Not before the inclusion of
- * crypto_adjust_config_enable_builtins.h in the build_info.h sequence of header
- * inclusions as this would remove the built-in drivers. Just after to set up
- * properly the internal macros introduced as part of the driver only work
- * (mainly if not only in crypto_adjust_config_tweak_builtins.h).
+ * Declare the transparent test drivers as accelerators after enabling the
+ * built-in drivers in crypto_adjust_config_enable_builtins.h. This preserves
+ * the built-in implementations for fallback while allowing subsequent
+ * configuration adjustments to enable PSA dispatch in the block cipher and
+ * MD modules. Declaring the accelerators before enabling the built-ins would
+ * disable those built-in implementations instead.
  */
 /*
  *  Copyright The Mbed TLS Contributors
