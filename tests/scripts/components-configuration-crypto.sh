@@ -626,6 +626,31 @@ component_test_accel_rsa() {
     ctest
 }
 
+component_test_psa_crypto_drivers () {
+    # Exercise driver dispatch and fallback with the built-in implementations
+    # available alongside the test drivers.
+    msg "build: full + test drivers dispatching to builtins"
+    scripts/config.py full
+    # MBEDTLS_CONFIG_ADJUST_TEST_ACCELERATORS declares the test drivers as
+    # accelerators after enabling the built-ins, preserving fallback.
+    # This enables wrapper cases that depend on ACCEL
+    # macros and PSA dispatch paths in test_suite_block_cipher and test_suite_md.
+    # See config_adjust_test_accelerators.h for details.
+    loc_cflags="-DPSA_CRYPTO_DRIVER_TEST -DMBEDTLS_CONFIG_ADJUST_TEST_ACCELERATORS"
+    loc_cflags="$loc_cflags -I$TF_PSA_CRYPTO_ROOT_DIR/framework/tests/include"
+    loc_cflags="$loc_cflags -I$TF_PSA_CRYPTO_ROOT_DIR/tests/include/test"
+
+    cd $OUT_OF_SOURCE_DIR
+    cmake -DCMAKE_C_COMPILER="$ASAN_CC" \
+          -DCMAKE_BUILD_TYPE:String=Asan \
+          -DCMAKE_C_FLAGS="$loc_cflags" \
+          "$TF_PSA_CRYPTO_ROOT_DIR"
+    cmake --build .
+
+    msg "test: full + test drivers dispatching to builtins"
+    ctest
+}
+
 component_test_psa_crypto_key_id_encodes_owner () {
     msg "build: full config + PSA_CRYPTO_KEY_ID_ENCODES_OWNER, cmake, gcc, ASan"
     scripts/config.py full
