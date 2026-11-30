@@ -55,7 +55,6 @@ After CMake configuration, a consistency check verifies the generated settings
 before the build and test commands run.
 """
 import argparse
-import json
 import os
 import re
 import shlex
@@ -195,7 +194,7 @@ If what is False, announce that the job has failed.'''
         log_command(['consistency check'])
         c_name = None
         exe_name = None
-        header = ('#define TF_PSA_CRYPTO_CONFIG_FILE ' + json.dumps(config_file) + '\n'
+        header = ('#define TF_PSA_CRYPTO_CONFIG_FILE "' + config_file + '"\n'
                   '#include "tf-psa-crypto/build_info.h"\n')
 
         # Generate a C error directive for each setting to test if it is active
