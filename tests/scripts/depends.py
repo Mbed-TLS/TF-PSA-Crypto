@@ -160,7 +160,7 @@ If what is False, announce that the job has failed.'''
                 enabled.append(key + '=' + value)
         command = [
             'cmake', '-S', '.', '-B', options.build_dir,
-        ] + shlex.split(options.cmake_config_options) + [
+        ] + shlex.split(options.cmake_options) + [
             '-DENABLE_TESTING=ON',
             '-DTF_PSA_CRYPTO_CONFIG_FILE=',
             '-DTF_PSA_CRYPTO_CONFIG_BASE_FILE=' + os.path.abspath(options.config),
@@ -581,7 +581,7 @@ def main():
         parser.add_argument('--list-domains',
                             help='List supported domains and exit',
                             action='append_const', dest='list', const='domains')
-        parser.add_argument('--cmake-config-options', metavar='OPTIONS',
+        parser.add_argument('--cmake-options', metavar='OPTIONS',
                             help='CMake configure options (default: %(default)s)',
                             default='-DCMAKE_BUILD_TYPE=Release '
                                     '-DTF_PSA_CRYPTO_FATAL_WARNINGS=ON')
