@@ -112,6 +112,12 @@ Our coding standards require wiping (“zeroizing”) sensitive data before free
 
 We apply the usual bug handling process for missing zeroization (file and fix in public), although changelog entries go in the “Security” section, as this is hardening.
 
+#### API misuse
+
+When we design new interfaces of TF-PSA-Crypto, we try to provide safe defaults and to prevent obviously dangerous usage patterns. However, there is no way to prevent all insecure usage. Integrators configuring the library, and programmers writing applications, must read the documentation and apply recognized secure engineering principles.
+
+If we believe that the library does not sufficiently protect against insecure usage, we may occasionally issue an security advisory, either with a documentation update or a behavior change or both. The decision to change the behavior is based on an assessment of the likelihood and impact of misuse, weighed against the likelihood and disruption to safe usage.
+
 ### Caveats
 
 #### Compiler-induced side channels
