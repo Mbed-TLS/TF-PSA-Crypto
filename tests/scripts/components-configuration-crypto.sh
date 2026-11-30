@@ -945,6 +945,8 @@ component_test_tfm_config_no_p256m () {
 # This is an helper used by:
 # - component_test_psa_ecc_key_pair_no_derive
 # - component_test_psa_ecc_key_pair_no_generate
+# - component_test_psa_ml_dsa_key_pair_no_derive
+# - component_test_psa_ml_dsa_key_pair_no_generate
 # The goal is to test with all PSA_WANT_KEY_TYPE_xxx_KEY_PAIR_yyy symbols
 # enabled, but one. Input arguments are as follows:
 # - $1 is the configuration to start from
@@ -1465,4 +1467,12 @@ component_test_pqcp_buffer_alloc_pthread_hooks () {
 
     msg "test: TF_PSA_CRYPTO_PQCP_BUFFER_ALLOC, pthread+hooks"
     ctest
+}
+
+component_test_psa_ml_dsa_key_pair_no_derive () {
+    build_and_test_psa_want_key_pair_partial full "ML_DSA" "DERIVE"
+}
+
+component_test_psa_ml_dsa_key_pair_no_generate () {
+    build_and_test_psa_want_key_pair_partial full "ML_DSA" "GENERATE"
 }
