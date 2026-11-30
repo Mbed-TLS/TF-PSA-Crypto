@@ -34,18 +34,22 @@ The configuration building method can be one of the three following:
 - DualDomain - combination of the two above - both complementary and exclusive domain
   job generation code will be run. Currently only used for hashes.
 
-By default each job configures a CMake build in out_of_source_build at the
-repository root, builds with warnings treated as errors, and runs CTest.
---out-of-source-dir selects a different build directory. The directory is
-created if needed. Any existing CMakeCache.txt and CMakeFiles/ are removed
-before the first job, then the directory is reused between jobs.
+Each job configures a fresh CMake build, builds with warnings treated as
+errors, and runs CTest. Job directories are named <job-name>-depends-py,
+with a leading ! replaced by no-. They are created under
+out_of_source_build at the repository root by default.
+--build-parent-dir selects a different parent directory. Failed jobs retain
+their build directories for investigation. Successful jobs remove theirs
+unless --keep-build-dirs is set. Each selected job's directory is removed
+and recreated before the job starts; other directories are left untouched.
 --build-and-test-command can replace the build and test steps with a custom script.
 
 The selected configuration file is only read. CMake derives each job's
 configuration using TF_PSA_CRYPTO_CONFIG_BASE_FILE, TF_PSA_CRYPTO_CONFIG_NAME,
 TF_PSA_CRYPTO_CONFIG_SET and TF_PSA_CRYPTO_CONFIG_UNSET. The generated file is
-include/psa/crypto_config.h in the build directory and remains for investigation.
-Custom build commands must also use this generated configuration file.
+include/psa/crypto_config.h in each job's build directory.
+Custom build commands must also use this generated configuration file. Their
+environment variable TF_PSA_CRYPTO_BUILD_DIR contains the job's build directory.
 
 Lastly, the collected jobs are executed and (optionally) tested, with
 error reporting and coloring as configured in options. Each test starts with
@@ -123,6 +127,7 @@ symbol. With a string, the symbol is #define'd to that value.
 Build and test commands are selected when the job is executed."""
         self.name = name
         self.config_settings = config_settings
+        self.build_dir = ''
 
     def announce(self, colors, what):
         '''Announce the start or completion of a job.
@@ -154,7 +159,7 @@ If what is False, announce that the job has failed.'''
             else:
                 enabled.append(key + '=' + value)
         command = [
-            'cmake', '-S', '.', '-B', options.build_dir,
+            'cmake', '-S', '.', '-B', self.build_dir,
         ] + shlex.split(options.cmake_options) + [
             '-DENABLE_TESTING=ON',
             '-DTF_PSA_CRYPTO_CONFIG_FILE=',
@@ -226,21 +231,23 @@ If what is False, announce that the job has failed.'''
 Return True if all commands succeed. Stop this job on any failure: later
 commands may depend on the configuration or build produced by earlier ones.'''
         if not self._consistency_check(os.path.abspath(
-                os.path.join(options.build_dir, 'include', 'psa', 'crypto_config.h'))):
+                os.path.join(self.build_dir, 'include', 'psa', 'crypto_config.h'))):
             return False
+        env = os.environ.copy()
+        if 'MBEDTLS_TEST_CONFIGURATION' in env:
+            env['MBEDTLS_TEST_CONFIGURATION'] += '-' + self.name
         if options.build_and_test_command:
             commands = [[options.build_and_test_command]]
+            # Custom command authors can use this to locate the job's build directory.
+            env['TF_PSA_CRYPTO_BUILD_DIR'] = self.build_dir
         else:
             commands = [
-                ['cmake', '--build', options.build_dir, '--clean-first'],
-                ['cmake', '-E', 'chdir', options.build_dir,
+                ['cmake', '--build', self.build_dir],
+                ['cmake', '-E', 'chdir', self.build_dir,
                  'ctest', '--output-on-failure'],
             ]
         for command in commands:
             log_command(command)
-            env = os.environ.copy()
-            if 'MBEDTLS_TEST_CONFIGURATION' in env:
-                env['MBEDTLS_TEST_CONFIGURATION'] += '-' + self.name
             ret = subprocess.call(command, env=env)
             if ret != 0:
                 log_line('*** [{}] Error {}'.format(' '.join(command), ret))
@@ -501,12 +508,24 @@ A name can either be the name of a domain or the name of one specific job."""
 def run(options, job, conf, colors=NO_COLORS):
     """Run the specified job (a Job instance)."""
     job.announce(colors, None)
-    if not job.configure(options, conf, colors):
-        job.announce(colors, False)
-        return False
-    success = job.test(options)
-    job.announce(colors, success)
-    return success
+    directory_name = ('no-' + job.name[1:]
+                      if job.name.startswith('!') else job.name)
+    job.build_dir = os.path.join(os.path.abspath(options.build_parent_dir),
+                                directory_name + '-depends-py')
+    if os.path.exists(job.build_dir):
+        shutil.rmtree(job.build_dir)
+    os.mkdir(job.build_dir)
+    log_line('Build directory: ' + job.build_dir)
+    success = False
+    try:
+        success = job.configure(options, conf, colors) and job.test(options)
+        job.announce(colors, success)
+        return success
+    finally:
+        if success and not options.keep_build_dirs:
+            shutil.rmtree(job.build_dir)
+        else:
+            log_line('Build directory retained: ' + job.build_dir)
 
 def run_tests(options, domain_data, conf):
     """Run the desired jobs.
@@ -519,12 +538,7 @@ Run the jobs listed in options.tasks."""
     successes = []
     for name in options.tasks:
         jobs += domain_data.get_jobs(name)
-    cache_file = os.path.join(options.build_dir, 'CMakeCache.txt')
-    if os.path.exists(cache_file):
-        os.remove(cache_file)
-    cmake_files = os.path.join(options.build_dir, 'CMakeFiles')
-    if os.path.isdir(cmake_files):
-        shutil.rmtree(cmake_files)
+    os.makedirs(options.build_parent_dir, exist_ok=True)
     for job in jobs:
         success = run(options, job, conf, colors=colors)
         if not success:
@@ -577,9 +591,11 @@ def main():
                             help='CMake configure options (default: %(default)s)',
                             default='-DCMAKE_BUILD_TYPE=Release '
                                     '-DTF_PSA_CRYPTO_FATAL_WARNINGS=ON')
-        parser.add_argument('--out-of-source-dir', metavar='DIR', dest='build_dir',
-                            help='CMake build directory (default: %(default)s)',
+        parser.add_argument('--build-parent-dir', metavar='DIR',
+                            help='Parent directory for job builds (default: %(default)s)',
                             default='out_of_source_build')
+        parser.add_argument('--keep-build-dirs', action='store_true',
+                            help='Keep successful job builds as well as failed ones')
         parser.add_argument('--build-and-test-command',
                             help='Provide a custom command or script to build and test')
         parser.add_argument('tasks', metavar='TASKS', nargs='*',
