@@ -12,11 +12,10 @@ First, include/psa/crypto_config.h or a different config file passed in the
 arguments is parsed using the TF-PSA-Crypto scripts/config.py module.
 
 Then, test domains (groups of jobs, tests) are built based on predefined data
-collected in the DomainData class. Here, each domain has five major traits:
+collected in the DomainData class. Here, each domain has four major traits:
 - domain name, can be used to run only specific tests via command-line;
 - configuration building method, described in detail below;
 - list of symbols passed to the configuration building method;
-- commands to be run on each job (only build, build and test, or any other custom);
 - optional list of symbols to be excluded from testing.
 
 The configuration building method can be one of the three following:
@@ -115,19 +114,15 @@ cmd is a list of strings: a command name and its arguments."""
 
 class Job:
     """A job builds the library in a specific configuration and runs some tests."""
-    def __init__(self, name, config_settings, commands):
+    def __init__(self, name, config_settings):
         """Build a job object.
 The job uses the configuration described by config_settings. This is a
 dictionary where the keys are preprocessor symbols and the values are
 booleans or strings. A boolean indicates whether or not to #define the
 symbol. With a string, the symbol is #define'd to that value.
-After setting the configuration, the job runs the programs specified by
-commands. This is a list of lists of strings; each list of string is a
-command name and its arguments and is passed to subprocess.call with
-shell=False."""
+Build and test commands are selected when the job is executed."""
         self.name = name
         self.config_settings = config_settings
-        self.commands = commands
 
     def announce(self, colors, what):
         '''Announce the start or completion of a job.
@@ -233,7 +228,15 @@ commands may depend on the configuration or build produced by earlier ones.'''
         if not self._consistency_check(os.path.abspath(
                 os.path.join(options.build_dir, 'include', 'psa', 'crypto_config.h'))):
             return False
-        for command in self.commands:
+        if options.build_and_test_command:
+            commands = [[options.build_and_test_command]]
+        else:
+            commands = [
+                ['cmake', '--build', options.build_dir, '--clean-first'],
+                ['cmake', '-E', 'chdir', options.build_dir,
+                 'ctest', '--output-on-failure'],
+            ]
+        for command in commands:
             log_command(command)
             env = os.environ.copy()
             if 'MBEDTLS_TEST_CONFIGURATION' in env:
@@ -357,7 +360,7 @@ def turn_off_dependencies(config_settings, exclude=None):
 
 class BaseDomain: # pylint: disable=too-few-public-methods, unused-argument
     """A base class for all domains."""
-    def __init__(self, symbols, commands, exclude):
+    def __init__(self, symbols, exclude):
         """Initialize the jobs container"""
         self.jobs = []
 
@@ -365,14 +368,13 @@ class ExclusiveDomain(BaseDomain): # pylint: disable=too-few-public-methods
     """A domain consisting of a set of conceptually-equivalent settings.
 Establish a list of configuration symbols. For each symbol, run a test job
 with this symbol set and the others unset."""
-    def __init__(self, symbols, commands, exclude=None):
+    def __init__(self, symbols, exclude=None):
         """Build a domain for the specified list of configuration symbols.
 The domain contains a set of jobs that enable one of the elements
 of symbols and disable the others.
-Each job runs the specified commands.
 If exclude is a regular expression, skip generated jobs whose description
 would match this regular expression."""
-        super().__init__(symbols, commands, exclude)
+        super().__init__(symbols, exclude)
         base_config_settings = {}
         for symbol in symbols:
             base_config_settings[symbol] = False
@@ -384,7 +386,7 @@ would match this regular expression."""
             config_settings[symbol] = True
             handle_exclusive_groups(config_settings, symbol)
             turn_off_dependencies(config_settings, symbol)
-            job = Job(description, config_settings, commands)
+            job = Job(description, config_settings)
             self.jobs.append(job)
 
 class ComplementaryDomain(BaseDomain): # pylint: disable=too-few-public-methods
@@ -393,18 +395,18 @@ Establish a list of configuration symbols. For each symbol, run a test job
 with this symbol unset.
 If exclude is a regular expression, skip generated jobs whose description
 would match this regular expression."""
-    def __init__(self, symbols, commands, exclude=None):
+    def __init__(self, symbols, exclude=None):
         """Build a domain for the specified list of configuration symbols.
 Each job in the domain disables one of the specified symbols.
-Each job runs the specified commands."""
-        super().__init__(symbols, commands, exclude)
+"""
+        super().__init__(symbols, exclude)
         for symbol in symbols:
             description = '!' + symbol
             if exclude and re.match(exclude, description):
                 continue
             config_settings = {symbol: False}
             turn_off_dependencies(config_settings)
-            job = Job(description, config_settings, commands)
+            job = Job(description, config_settings)
             self.jobs.append(job)
 
 class DualDomain(ExclusiveDomain, ComplementaryDomain): # pylint: disable=too-few-public-methods
@@ -421,16 +423,8 @@ class DomainData:
                 if re.match(regexp, symbol)]
 
     # pylint: disable=too-many-locals
-    def __init__(self, options, conf):
+    def __init__(self, conf):
         """Gather data about the library and establish a list of domains to test."""
-        if options.build_and_test_command:
-            build_and_test = [[options.build_and_test_command]]
-        else:
-            build_and_test = [
-                ['cmake', '--build', options.build_dir, '--clean-first'],
-                ['cmake', '-E', 'chdir', options.build_dir,
-                 'ctest', '--output-on-failure'],
-            ]
         self.all_config_symbols = set(conf.settings.keys())
         psa_info = psa_information.Information().constructors
         algs = {crypto_knowledge.Algorithm(alg): symbol
@@ -465,23 +459,22 @@ class DomainData:
 
         self.domains = {
             # Cipher key types
-            'cipher_id': ExclusiveDomain(cipher_key_types, build_and_test),
+            'cipher_id': ExclusiveDomain(cipher_key_types),
 
             # XTS is not yet supported via the PSA API.
             # See https://github.com/Mbed-TLS/mbedtls/issues/6384
             'cipher_chaining': ExclusiveDomain(cipher_chaining_symbols,
-                                               build_and_test,
                                                exclude=r'PSA_WANT_ALG_XTS'),
 
             # Elliptic curves. Run the test suites.
-            'curves': ExclusiveDomain(curve_symbols, build_and_test),
+            'curves': ExclusiveDomain(curve_symbols),
 
             # Hash algorithms. Excluding exclusive domains of MD, RIPEMD, SHA1, SHA3*,
             # SHA224 and SHA384 because the built-in entropy module is extensively used
             # across various modules, but it depends on either SHA256 or SHA512.
             # As a consequence an "exclusive" test of anything other than SHA256
             # or SHA512 with the built-in entropy module enabled is not possible.
-            'hashes': DualDomain(hash_symbols, build_and_test,
+            'hashes': DualDomain(hash_symbols,
                                  exclude=r'PSA_WANT_ALG_(?!SHA_(256|512))'),
 
             'pkalgs': ComplementaryDomain(['PSA_WANT_ALG_ECDSA',
@@ -490,8 +483,7 @@ class DomainData:
                                            'PSA_WANT_ALG_RSA_PSS',
                                            'PSA_WANT_ALG_RSA_PKCS1V15_CRYPT',
                                            'PSA_WANT_ALG_RSA_PKCS1V15_SIGN',
-                                           'PSA_WANT_KEY_TYPE_RSA_KEY_PAIR_BASIC'],
-                                          build_and_test),
+                                           'PSA_WANT_KEY_TYPE_RSA_KEY_PAIR_BASIC']),
         }
         self.jobs = {}
         for domain in self.domains.values():
@@ -596,7 +588,7 @@ def main():
         options = parser.parse_args()
         os.chdir(options.directory)
         conf = config.TFPSACryptoConfig(options.config)
-        domain_data = DomainData(options, conf)
+        domain_data = DomainData(conf)
 
         if options.tasks is True:
             options.tasks = sorted(domain_data.domains.keys())
