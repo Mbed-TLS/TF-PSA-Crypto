@@ -64,6 +64,45 @@ exit:
 }
 /* END_CASE */
 
+/* BEGIN_CASE depends_on:MBEDTLS_BLOCK_CIPHER_AES_VIA_PSA */
+void psa_free_forgets_key()
+{
+    const unsigned char key[16] = { 0 };
+    mbedtls_block_cipher_context_t ctx;
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    mbedtls_svc_key_id_t other_key = MBEDTLS_SVC_KEY_ID_INIT;
+    mbedtls_block_cipher_init(&ctx);
+
+    PSA_INIT();
+
+    TEST_EQUAL(0, mbedtls_block_cipher_setup(&ctx, MBEDTLS_CIPHER_ID_AES));
+    TEST_EQUAL(ctx.engine, MBEDTLS_BLOCK_CIPHER_ENGINE_PSA);
+    TEST_EQUAL(0, mbedtls_block_cipher_setkey(&ctx, key, 8 * sizeof(key)));
+
+    /* PSA gives other_key the freed ID: a second free must not destroy it. */
+    mbedtls_block_cipher_free(&ctx);
+    psa_set_key_type(&attributes, PSA_KEY_TYPE_AES);
+    psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_ENCRYPT);
+    psa_set_key_algorithm(&attributes, PSA_ALG_ECB_NO_PADDING);
+    PSA_ASSERT(psa_import_key(&attributes, key, sizeof(key), &other_key));
+
+    mbedtls_block_cipher_free(&ctx);
+    psa_reset_key_attributes(&attributes);
+    PSA_ASSERT(psa_get_key_attributes(other_key, &attributes));
+
+    /* Back to the mbedtls_block_cipher_init() values. */
+    TEST_EQUAL(ctx.id, MBEDTLS_BLOCK_CIPHER_ID_NONE);
+    TEST_EQUAL(ctx.engine, MBEDTLS_BLOCK_CIPHER_ENGINE_LEGACY);
+    TEST_ASSERT(mbedtls_svc_key_id_is_null(ctx.psa_key_id));
+
+exit:
+    mbedtls_block_cipher_free(&ctx);
+    psa_destroy_key(other_key);
+    psa_reset_key_attributes(&attributes);
+    PSA_DONE();
+}
+/* END_CASE */
+
 /* BEGIN_CASE */
 void test_vec(int cipher_id_arg, data_t *key, data_t *input, data_t *outref)
 {
