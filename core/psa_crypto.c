@@ -2972,6 +2972,51 @@ exit:
     return (status == PSA_SUCCESS) ? unlock_status : status;
 }
 
+/* Attempt to verify a MAC using a driver's mac_verify entry point.
+ *
+ * Returns PSA_ERROR_NOT_SUPPORTED when no applicable driver provides a
+ * mac_verify entry point, in which case the caller falls back to computing
+ * the MAC and comparing it with the reference value.
+ */
+static psa_status_t psa_mac_verify_driver(mbedtls_svc_key_id_t key,
+                                          psa_algorithm_t alg,
+                                          const uint8_t *input,
+                                          size_t input_length,
+                                          const uint8_t *mac,
+                                          size_t mac_length)
+{
+    psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
+    psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
+    psa_key_slot_t *slot;
+    uint8_t operation_mac_size = 0;
+
+    status = psa_get_and_lock_key_slot_with_policy(
+        key,
+        &slot,
+        PSA_KEY_USAGE_VERIFY_MESSAGE,
+        alg);
+    if (status != PSA_SUCCESS) {
+        goto exit;
+    }
+
+    status = psa_mac_finalize_alg_and_key_validation(alg, &slot->attr,
+                                                     &operation_mac_size);
+    if (status != PSA_SUCCESS) {
+        goto exit;
+    }
+
+    status = psa_driver_wrapper_mac_verify(&slot->attr,
+                                           slot->key.data, slot->key.bytes,
+                                           alg,
+                                           input, input_length,
+                                           mac, mac_length);
+
+exit:
+    unlock_status = psa_unregister_read_under_mutex(slot);
+
+    return (status == PSA_SUCCESS) ? unlock_status : status;
+}
+
 psa_status_t psa_mac_compute(mbedtls_svc_key_id_t key,
                              psa_algorithm_t alg,
                              const uint8_t *input_external,
@@ -3013,6 +3058,18 @@ psa_status_t psa_mac_verify(mbedtls_svc_key_id_t key,
     LOCAL_INPUT_DECLARE(mac_external, mac);
 
     LOCAL_INPUT_ALLOC(input_external, input_length, input);
+    LOCAL_INPUT_ALLOC(mac_external, mac_length, mac);
+
+    /* Try to verify the MAC with a driver's mac_verify entry point. If no
+     * applicable driver provides one, fall back to computing the MAC and
+     * comparing it with the reference value. */
+    status = psa_mac_verify_driver(key, alg,
+                                   input, input_length,
+                                   mac, mac_length);
+    if (status != PSA_ERROR_NOT_SUPPORTED) {
+        goto exit;
+    }
+
     status = psa_mac_compute_internal(key, alg,
                                       input, input_length,
                                       actual_mac, sizeof(actual_mac),
@@ -3026,7 +3083,6 @@ psa_status_t psa_mac_verify(mbedtls_svc_key_id_t key,
         goto exit;
     }
 
-    LOCAL_INPUT_ALLOC(mac_external, mac_length, mac);
     if (mbedtls_ct_memcmp(mac, actual_mac, actual_mac_length) != 0) {
         status = PSA_ERROR_INVALID_SIGNATURE;
         goto exit;

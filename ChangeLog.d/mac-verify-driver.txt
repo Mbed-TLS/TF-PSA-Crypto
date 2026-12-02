@@ -1,0 +1,6 @@
+Features
+   * Add support for the mac_verify driver entry point: psa_mac_verify() now
+     calls an applicable driver's mac_verify entry point when one is
+     available, and otherwise falls back to computing the MAC with the
+     driver's mac_compute entry point (or the built-in implementation) and
+     comparing it with the reference value, as before. Fixes #1000.
