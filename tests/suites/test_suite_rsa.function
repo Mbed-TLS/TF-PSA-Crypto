@@ -528,7 +528,7 @@ void mbedtls_rsa_public(data_t *message_str, int mod,
     TEST_ASSERT(mbedtls_rsa_public(&ctx2, message_str->x, output) == result);
     if (result == 0) {
         TEST_ASSERT(mbedtls_test_hexcmp(output, result_str->x,
-                                        ctx.len, result_str->len) == 0);
+                                        ctx2.len, result_str->len) == 0);
     }
 
 exit:
