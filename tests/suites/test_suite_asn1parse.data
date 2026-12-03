@@ -643,6 +643,75 @@ get_alg:"3006050006034f4944":0:0:0:0:0:0:MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
 Not an AlgorithmIdentifier (too many elements)
 get_alg:"300f06034f494406034f494406034f4944":0:0:0:0:0:0:MBEDTLS_ERR_ASN1_LENGTH_MISMATCH
 
+get_tag: unexpected tag, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_TAG:MBEDTLS_ASN1_OCTET_STRING:"020100":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_tag: unexpected tag, constructed, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_TAG:MBEDTLS_ASN1_OCTET_STRING:"2400":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_tag: unexpected tag, no length, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_TAG:MBEDTLS_ASN1_OCTET_STRING:"02":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_tag: unexpected tag, invalid length, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_TAG:MBEDTLS_ASN1_OCTET_STRING:"02ff":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_tag: empty input, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_TAG:MBEDTLS_ASN1_OCTET_STRING:"":MBEDTLS_ERR_ASN1_OUT_OF_DATA
+
+get_bool: unexpected tag, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_BOOL:0:"020100":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_bool: unexpected tag, no length, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_BOOL:0:"02":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_bool: empty input, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_BOOL:0:"":MBEDTLS_ERR_ASN1_OUT_OF_DATA
+
+get_int: unexpected tag, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_INT:0:"0a0100":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_int: unexpected tag, no length, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_INT:0:"0a":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_int: empty input, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_INT:0:"":MBEDTLS_ERR_ASN1_OUT_OF_DATA
+
+get_enum: unexpected tag, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_ENUM:0:"020100":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_enum: unexpected tag, no length, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_ENUM:0:"02":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_enum: empty input, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_ENUM:0:"":MBEDTLS_ERR_ASN1_OUT_OF_DATA
+
+get_integer: unexpected tag, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_INTEGER:0:"0a0100":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_integer: unexpected tag, no length, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_INTEGER:0:"0a":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_integer: empty input, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_INTEGER:0:"":MBEDTLS_ERR_ASN1_OUT_OF_DATA
+
+get_bitstring: unexpected tag, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_BITSTRING:0:"2303000000":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_bitstring: unexpected tag, no length, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_BITSTRING:0:"23":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_bitstring: empty input, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_BITSTRING:0:"":MBEDTLS_ERR_ASN1_OUT_OF_DATA
+
+get_bitstring_null: unexpected tag, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_BITSTRING_NULL:0:"04020000":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_bitstring_null: unexpected tag, no length, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_BITSTRING_NULL:0:"04":MBEDTLS_ERR_ASN1_UNEXPECTED_TAG
+
+get_bitstring_null: empty input, p unchanged
+single_element_p_unchanged:SINGLE_ELEMENT_GET_BITSTRING_NULL:0:"":MBEDTLS_ERR_ASN1_OUT_OF_DATA
+
 Find named data: not found
 find_named_data:"414141":"424242":"434343":"444444":"7f7f7f":0:4
 
