@@ -2005,6 +2005,13 @@ void mac_verify(int key_type_arg,
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
     psa_status_t status = PSA_ERROR_GENERIC_ERROR;
     psa_status_t forced_status = forced_status_arg;
+    /* The driver's mac_verify entry point is always called. When the
+     * driver declines the operation (PSA_ERROR_NOT_SUPPORTED), the core
+     * falls back to computing the MAC with the driver's mac_compute entry
+     * point and comparing it with the reference value, hence one extra
+     * driver hit. */
+    unsigned long expected_hits =
+        (forced_status == PSA_ERROR_NOT_SUPPORTED) ? 2 : 1;
     mbedtls_test_driver_mac_hooks = mbedtls_test_driver_mac_hooks_init();
 
     TEST_ASSERT(expected_mac->len <= PSA_MAC_MAX_SIZE);
@@ -2026,7 +2033,13 @@ void mac_verify(int key_type_arg,
     status = psa_mac_verify(key, alg,
                             input->x, input->len,
                             expected_mac->x, expected_mac->len);
-    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits, 1);
+    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits_verify, 1);
+    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits, expected_hits);
+    if (forced_status == PSA_ERROR_NOT_SUPPORTED) {
+        TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits_compute, 1);
+    } else {
+        TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits_compute, 0);
+    }
     if (forced_status == PSA_SUCCESS ||
         forced_status == PSA_ERROR_NOT_SUPPORTED) {
         PSA_ASSERT(status);
@@ -2035,7 +2048,8 @@ void mac_verify(int key_type_arg,
     }
 
     PSA_ASSERT(psa_mac_abort(&operation));
-    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits, 1);
+    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits_verify, 1);
+    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits, expected_hits);
 exit:
     psa_mac_abort(&operation);
     psa_destroy_key(key);
