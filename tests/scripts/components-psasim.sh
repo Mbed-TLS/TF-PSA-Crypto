@@ -18,11 +18,6 @@ helper_psasim_server() {
             cd tests
             ../$PSASIM_PATH/test/start_server.sh
         )
-        msg "start server in tf-psa-crypto/tests"
-        (
-            cd tf-psa-crypto/tests
-            ../../$PSASIM_PATH/test/start_server.sh
-        )
     else
         msg "terminate server in tests"
         (
@@ -31,18 +26,11 @@ helper_psasim_server() {
             cd tests
             ../$PSASIM_PATH/test/kill_servers.sh
         )
-        msg "terminate server in tf-psa-crypto/tests"
-        (
-            # This just clears temporary files in tf-psa-crypto/tests
-            cd tf-psa-crypto/tests
-            ../../$PSASIM_PATH/test/kill_servers.sh
-        )
     fi
 }
 
 component_test_psasim() {
     msg "build server library and application"
-    scripts/config.py crypto
     helper_psasim_config server
     helper_psasim_build server
 
@@ -51,6 +39,12 @@ component_test_psasim() {
     msg "build library for client"
     helper_psasim_config client
     helper_psasim_build client
+
+    msg "check client PSA initialization symbols"
+    local loc_nm
+    loc_nm=$(sed -n 's/^CMAKE_NM:FILEPATH=//p' "$PSASIM_PATH/client_libs/CMakeCache.txt")
+    "$loc_nm" -g "$PSASIM_PATH/client_libs/libpsaclient.a" | grep -E ' T _?psa_crypto_init$'
+    "$loc_nm" -g "$PSASIM_PATH/client_libs/libtfpsacrypto.a" | not grep -E ' T _?psa_crypto_init$'
 
     msg "build basic psasim client"
     make -C $PSASIM_PATH CFLAGS="$ASAN_CFLAGS" LDFLAGS="$ASAN_CFLAGS" test/psa_client_base
