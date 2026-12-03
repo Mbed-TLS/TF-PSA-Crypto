@@ -10,21 +10,23 @@
 ################################################################
 
 # Helper function for controlling (start & stop) the psasim server.
+# The optional second argument is the directory where clients run.
 helper_psasim_server() {
     OPERATION=$1
+    local test_dir=${2:-tests}
+    local psasim_test_dir="$PWD/$PSASIM_PATH/test"
     if [ "$OPERATION" == "start" ]; then
-        msg "start server in tests"
+        msg "start server in $test_dir"
         (
-            cd tests
-            ../$PSASIM_PATH/test/start_server.sh
+            cd "$test_dir"
+            "$psasim_test_dir/start_server.sh"
         )
     else
-        msg "terminate server in tests"
+        msg "terminate server in $test_dir"
         (
-            # This will kill both servers and clean up all the message queues,
-            # and clear temporary files in tests
-            cd tests
-            ../$PSASIM_PATH/test/kill_servers.sh
+            # Stop the server and clear message queues and temporary files.
+            cd "$test_dir"
+            "$psasim_test_dir/kill_servers.sh"
         )
     fi
 }
@@ -74,20 +76,41 @@ component_test_suite_with_psasim()
     # PAKE functions are still unsupported from PSASIM
     scripts/config.py unset PSA_WANT_ALG_JPAKE
     scripts/config.py unset MBEDTLS_KEY_EXCHANGE_ECJPAKE_ENABLED
-    helper_psasim_build client
-
-    msg "build test suites"
-    $MAKE_COMMAND PSASIM=1 CFLAGS="$ASAN_CFLAGS" LDFLAGS="$ASAN_CFLAGS" tests
-
-    helper_psasim_server start
+    # CMake below builds tfpsacrypto alongside the suites; only build the wrappers here.
+    make -C "$PSASIM_PATH" CFLAGS="$ASAN_CFLAGS" LDFLAGS="$ASAN_CFLAGS" client_libs/libpsaclient
+    not test -e "$PSASIM_PATH/client_libs/libtfpsacrypto.a"
 
     # psasim takes an extremely long execution time on some test suites so we
     # exclude them from the list.
     SKIP_TEST_SUITES="constant_time_hmac,lmots,lms"
     export SKIP_TEST_SUITES
 
-    msg "run test suites"
-    $MAKE_COMMAND PSASIM=1 test
+    msg "build test suites"
+    local build_dir="$OUT_OF_SOURCE_DIR/build"
+    # When linking test executables, CMAKE_C_STANDARD_LIBRARIES places the
+    # client archive after the objects and libraries that reference it.
+    # CMAKE_EXE_LINKER_FLAGS would place it before the objects, so the linker
+    # could skip the required client implementations.
+    cmake -S . -B "$build_dir" \
+        -DCMAKE_BUILD_TYPE=None \
+        -DCMAKE_C_FLAGS="$ASAN_CFLAGS" \
+        -DCMAKE_EXE_LINKER_FLAGS="$ASAN_CFLAGS" \
+        -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=ON \
+        -DCMAKE_C_STANDARD_LIBRARIES="$PWD/$PSASIM_PATH/client_libs/libpsaclient.a" \
+        -DSKIP_TEST_SUITES="$SKIP_TEST_SUITES"
+    cmake --build "$build_dir"
 
-    helper_psasim_server kill
+    msg "check client PSA initialization symbols"
+    local loc_nm
+    loc_nm=$(sed -n 's/^CMAKE_NM:FILEPATH=//p' "$build_dir/CMakeCache.txt")
+    "$loc_nm" -g "$PSASIM_PATH/client_libs/libpsaclient.a" | grep -E ' T _?psa_crypto_init$'
+    "$loc_nm" -g "$build_dir/core/libtfpsacrypto.a" | not grep -E ' T _?psa_crypto_init$'
+
+    helper_psasim_server start "$build_dir/tests"
+
+    msg "run test suites"
+    (cd "$build_dir" && ctest --output-on-failure)
+
+    helper_psasim_server kill "$build_dir/tests"
+    make -C "$PSASIM_PATH" clean
 }
