@@ -9,6 +9,9 @@
  *       or defined by mbedtls/private/bignum.h:
  *       - `MBEDTLS_HAVE_INT64` (from bignum.h): if this macro is defined,
  *          ::mbedtls_ct_condition_t is at least 64 bits wide.
+ *       - `MBEDTLS_HAVE_ASM`: this macro must be defined in order to use
+ *         assembly optimized implementations. Otherwise the plain C
+ *         implementation is used.
  */
 /*
  *  Copyright The Mbed TLS Contributors
@@ -29,6 +32,13 @@
  * This is an unsigned integral type which is at least as large as \c size_t.
  * If \c MBEDTLS_HAVE_INT64 is defined, the type is at least 64 bits.
  * The exact size may be compiler-dependent.
+ *
+ * \note You must define the following variable, with external linkage,
+ *       and with the value 0, in exactly one of the source files of your
+ *       application:
+ *       ```
+ *       volatile mbedtls_ct_uint_t mbedtls_ct_zero;
+ *       ```
  */
 
 /** \typedef mbedtls_ct_uint_t
@@ -81,5 +91,23 @@ typedef int32_t   mbedtls_ct_int_t;
 #define MBEDTLS_CT_TRUE  ((mbedtls_ct_condition_t) mbedtls_ct_compiler_opaque(UINT32_MAX))
 #endif
 #define MBEDTLS_CT_FALSE ((mbedtls_ct_condition_t) mbedtls_ct_compiler_opaque(0))
+
+/**
+ * \brief   Ensure that a value cannot be known at compile time.
+ *
+ * \param x        The value to hide from the compiler.
+ * \return         The same value that was passed in, such that the compiler
+ *                 cannot prove its value (even for calls of the form
+ *                 x = mbedtls_ct_compiler_opaque(1), x will be unknown).
+ *
+ * \note           This is mainly used in constructing mbedtls_ct_condition_t
+ *                 values and performing operations over them, to ensure that
+ *                 there is no way for the compiler to ever know anything about
+ *                 the value of an mbedtls_ct_condition_t.
+ */
+static inline mbedtls_ct_uint_t mbedtls_ct_compiler_opaque(mbedtls_ct_uint_t x);
+
+/* Include the implementation of static inline functions above. */
+#include "tf_ct_condition_impl.h"
 
 #endif /* TF_PSA_CRYPTO_TF_CT_CONDITION_H */
