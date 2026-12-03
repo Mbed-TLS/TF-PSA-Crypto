@@ -161,5 +161,37 @@ int main(void)
     CHECK_CT(mbedtls_ct_bool_not(MBEDTLS_CT_FALSE), 1);
     CHECK_CT(mbedtls_ct_bool_not(MBEDTLS_CT_TRUE), 0);
 
+    printf("Data selection:\n");
+    CHECK(mbedtls_ct_size_if_else_0(MBEDTLS_CT_FALSE, 42) == 0);
+    CHECK(mbedtls_ct_size_if_else_0(MBEDTLS_CT_TRUE, 42) == 42);
+    CHECK(mbedtls_ct_size_if(MBEDTLS_CT_FALSE, 42, 0) == 0);
+    CHECK(mbedtls_ct_size_if(MBEDTLS_CT_TRUE, 42, 0) == 42);
+    CHECK(mbedtls_ct_size_if(MBEDTLS_CT_FALSE, SIZE_MAX, 0) == 0);
+    CHECK(mbedtls_ct_size_if(MBEDTLS_CT_TRUE, SIZE_MAX, 0) == SIZE_MAX);
+    CHECK(mbedtls_ct_size_if(MBEDTLS_CT_FALSE, SIZE_MAX, 42) == 42);
+    CHECK(mbedtls_ct_size_if(MBEDTLS_CT_TRUE, SIZE_MAX, 42) == SIZE_MAX);
+
+    CHECK(mbedtls_ct_uint_if_else_0(MBEDTLS_CT_FALSE, 42) == 0);
+    CHECK(mbedtls_ct_uint_if_else_0(MBEDTLS_CT_TRUE, 42) == 42);
+    CHECK(mbedtls_ct_uint_if(MBEDTLS_CT_FALSE, 42, 0) == 0);
+    CHECK(mbedtls_ct_uint_if(MBEDTLS_CT_TRUE, 42, 0) == 42);
+    CHECK(mbedtls_ct_uint_if(MBEDTLS_CT_FALSE, UINT_MAX, 0) == 0);
+    CHECK(mbedtls_ct_uint_if(MBEDTLS_CT_TRUE, UINT_MAX, 0) == UINT_MAX);
+    CHECK(mbedtls_ct_uint_if(MBEDTLS_CT_FALSE, UINT_MAX, 42) == 42);
+    CHECK(mbedtls_ct_uint_if(MBEDTLS_CT_TRUE, UINT_MAX, 42) == UINT_MAX);
+
+    CHECK_CT(mbedtls_ct_bool_if(MBEDTLS_CT_FALSE, MBEDTLS_CT_FALSE, MBEDTLS_CT_FALSE), 0);
+    CHECK_CT(mbedtls_ct_bool_if(MBEDTLS_CT_FALSE, MBEDTLS_CT_FALSE, MBEDTLS_CT_TRUE), 1);
+    CHECK_CT(mbedtls_ct_bool_if(MBEDTLS_CT_FALSE, MBEDTLS_CT_TRUE, MBEDTLS_CT_FALSE), 0);
+    CHECK_CT(mbedtls_ct_bool_if(MBEDTLS_CT_FALSE, MBEDTLS_CT_TRUE, MBEDTLS_CT_TRUE), 1);
+    CHECK_CT(mbedtls_ct_bool_if(MBEDTLS_CT_TRUE, MBEDTLS_CT_FALSE, MBEDTLS_CT_FALSE), 0);
+    CHECK_CT(mbedtls_ct_bool_if(MBEDTLS_CT_TRUE, MBEDTLS_CT_FALSE, MBEDTLS_CT_TRUE), 0);
+    CHECK_CT(mbedtls_ct_bool_if(MBEDTLS_CT_TRUE, MBEDTLS_CT_TRUE, MBEDTLS_CT_FALSE), 1);
+    CHECK_CT(mbedtls_ct_bool_if(MBEDTLS_CT_TRUE, MBEDTLS_CT_TRUE, MBEDTLS_CT_TRUE), 1);
+    CHECK_CT(mbedtls_ct_bool_if_else_0(MBEDTLS_CT_FALSE, MBEDTLS_CT_FALSE), 0);
+    CHECK_CT(mbedtls_ct_bool_if_else_0(MBEDTLS_CT_FALSE, MBEDTLS_CT_TRUE), 0);
+    CHECK_CT(mbedtls_ct_bool_if_else_0(MBEDTLS_CT_TRUE, MBEDTLS_CT_FALSE), 0);
+    CHECK_CT(mbedtls_ct_bool_if_else_0(MBEDTLS_CT_TRUE, MBEDTLS_CT_TRUE), 1);
+
     return !!failures;
 }
