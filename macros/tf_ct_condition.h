@@ -12,6 +12,8 @@
  *       - `MBEDTLS_HAVE_ASM`: this macro must be defined in order to use
  *         assembly optimized implementations. Otherwise the plain C
  *         implementation is used.
+ *       - `MBEDTLS_COMPILER_IS_GCC`: define this macro if using true
+ *         GCC (as opposed to a GCC-like compiler such as Clang).
  */
 /*
  *  Copyright The Mbed TLS Contributors
