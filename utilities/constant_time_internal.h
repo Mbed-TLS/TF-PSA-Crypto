@@ -19,39 +19,45 @@
  */
 #include "mbedtls/private/bignum.h"
 
-/* The constant-time interface provides various operations that are likely
+/* This module provides everything from the tf_ct_condition.h library,
+ * plus some more things that are reserved for TF-PSA-Crypto.
+ *
+ * The constant-time interface provides various operations that are likely
  * to result in constant-time code that does not branch or use conditional
  * instructions for secret data (for secret pointers, this also applies to
  * the data pointed to).
  *
- * It has three main parts:
+ * It has several main parts:
  *
- * - boolean operations
- *   These are all named mbedtls_ct_<type>_<operation>.
- *   They operate over <type> and return mbedtls_ct_condition_t.
+ * - Boolean operations.
+ *   These are all named `mbedtls_ct_<type>_<operation>`.
+ *   They operate over `<type>` and return ::mbedtls_ct_condition_t.
  *   All arguments are considered secret.
- *   example: bool x = y | z          =>    x = mbedtls_ct_bool_or(y, z)
- *   example: bool x = y == z         =>    x = mbedtls_ct_uint_eq(y, z)
+ *   example: `bool x = y | z          =>    x = mbedtls_ct_bool_or(y, z)`
+ *   example: `bool x = y == z         =>    x = mbedtls_ct_uint_eq(y, z)`
  *
- * - conditional data selection
- *   These are all named mbedtls_ct_<type>_if and mbedtls_ct_<type>_if_else_0
+ * - Conditional data selection.
+ *   These are all named `mbedtls_ct_<type>_if` and `mbedtls_ct_<type>_if_else_0`.
  *   All arguments are considered secret.
- *   example: size_t a = x ? b : c    =>    a = mbedtls_ct_size_if(x, b, c)
- *   example: unsigned a = x ? b : 0  =>    a = mbedtls_ct_uint_if_else_0(x, b)
+ *   example: `size_t a = x ? b : c    =>    a = mbedtls_ct_size_if(x, b, c)`
+ *   example: `unsigned a = x ? b : 0  =>    a = mbedtls_ct_uint_if_else_0(x, b)`
  *
- * - block memory operations
+ * - Block memory operations.
  *   Only some arguments are considered secret, as documented for each
  *   function.
- *   example: if (x) memcpy(...)      =>    mbedtls_ct_memcpy_if(x, ...)
+ *   example: `if (x) memcpy(...)      =>    mbedtls_ct_memcpy_if(x, ...)`
  *
- * mbedtls_ct_condition_t must be treated as opaque and only created and
+ * - Protection against timing side channels during speculative execution.
+ *   See #MBEDTLS_CT_SPEC_RISKY_BOOL and #MBEDTLS_CT_NULLIFY_IF_SPECULATING.
+ *
+ * ::mbedtls_ct_condition_t must be treated as opaque and only created and
  * manipulated via the functions in this header. The compiler should never
  * be able to prove anything about its value at compile-time.
  *
- * mbedtls_ct_uint_t is an unsigned integer type over which constant time
+ * ::mbedtls_ct_uint_t is an unsigned integer type over which constant time
  * operations may be performed via the functions in this header. It is as big
- * as the larger of size_t and mbedtls_mpi_uint, i.e. it is safe to cast
- * to/from "unsigned int", "size_t", and "mbedtls_mpi_uint" (and any other
+ * as the larger of `size_t` and `mbedtls_mpi_uint`, i.e. it is safe to cast
+ * to/from `unsigned int`, `size_t`, and `mbedtls_mpi_uint` (and any other
  * not-larger integer types).
  *
  * For Arm (32-bit, 64-bit and Thumb), x86 and x86-64, assembly implementations
@@ -533,6 +539,10 @@ int mbedtls_ct_memcmp_partial(const void *a,
                               size_t skip_tail);
 
 #endif
+
+/* ============================================================================
+ * Speculative execution
+ */
 
 /* The code below provides countermeasures for Spectre v1 countermeasures,
  * i.e. defenses against timing-based side channels in speculatively
