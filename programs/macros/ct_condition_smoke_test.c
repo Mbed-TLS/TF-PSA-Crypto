@@ -7,6 +7,7 @@
 
 volatile mbedtls_ct_uint_t mbedtls_ct_zero;
 
+#include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
 
@@ -32,6 +33,40 @@ static void hexdump(const char *name, void *p, size_t len)
 }
 
 #define HEXDUMP(x) hexdump(#x, &(x), sizeof(x))
+
+#define CHECK(cond)                               \
+    do {                                               \
+        if (cond) {                                    \
+            printf("  %s\n", #cond);                   \
+        } else {                                       \
+            ++failures;                                \
+            printf("! %s\n", #cond);                   \
+        }                                              \
+    } while (0)
+
+static void check_ct(const char *text,
+                     mbedtls_ct_condition_t value,
+                     int expected,
+                     unsigned *failures)
+{
+    int ok = 0;
+    const char *value_text = "???";
+    if (value == MBEDTLS_CT_TRUE) {
+        ok = expected;
+        value_text = "TRUE";
+    } else if (value == MBEDTLS_CT_FALSE) {
+        ok = !expected;
+        value_text = "FALSE";
+    } else {
+        HEXDUMP(value);
+    }
+    if (!ok) {
+        ++*failures;
+    }
+    printf("%c %s => %s\n", (ok ? ' ' : '!'), text, value_text);
+}
+
+#define CHECK_CT(ct_cond, expected) check_ct(#ct_cond, ct_cond, expected, &failures)
 
 int main(void)
 {
@@ -74,6 +109,57 @@ int main(void)
     mbedtls_ct_condition_t true_btcdnk = MBEDTLS_CT_TRUE;
     HEXDUMP(false_btcdnk);
     HEXDUMP(true_btcdnk);
+
+    printf("Boolean conversion:\n");
+    CHECK(mbedtls_ct_bool(0) == MBEDTLS_CT_FALSE);
+    CHECK(mbedtls_ct_bool(1) == MBEDTLS_CT_TRUE);
+    CHECK(mbedtls_ct_bool(INT_MAX) == MBEDTLS_CT_TRUE);
+    CHECK(mbedtls_ct_bool(UINT_MAX) == MBEDTLS_CT_TRUE);
+    CHECK(mbedtls_ct_bool(-1) == MBEDTLS_CT_TRUE);
+    mbedtls_ct_uint_t high_bit = ((mbedtls_ct_uint_t) -1) / 2 + 1u;
+    CHECK(mbedtls_ct_bool(high_bit) == MBEDTLS_CT_TRUE);
+
+    printf("Conditions:\n");
+    CHECK_CT(mbedtls_ct_uint_eq(41, 42), 0);
+    CHECK_CT(mbedtls_ct_uint_eq(42, 42), 1);
+
+    CHECK_CT(mbedtls_ct_uint_ne(41, 42), 1);
+    CHECK_CT(mbedtls_ct_uint_ne(42, 42), 0);
+
+    CHECK_CT(mbedtls_ct_uint_lt(41, 42), 1);
+    CHECK_CT(mbedtls_ct_uint_lt(42, 42), 0);
+    CHECK_CT(mbedtls_ct_uint_lt(43, 42), 0);
+
+    CHECK_CT(mbedtls_ct_uint_gt(41, 42), 0);
+    CHECK_CT(mbedtls_ct_uint_gt(42, 42), 0);
+    CHECK_CT(mbedtls_ct_uint_gt(43, 42), 1);
+
+    CHECK_CT(mbedtls_ct_uint_le(41, 42), 1);
+    CHECK_CT(mbedtls_ct_uint_le(42, 42), 1);
+    CHECK_CT(mbedtls_ct_uint_le(43, 42), 0);
+
+    CHECK_CT(mbedtls_ct_uint_ge(41, 42), 0);
+    CHECK_CT(mbedtls_ct_uint_ge(42, 42), 1);
+    CHECK_CT(mbedtls_ct_uint_ge(43, 42), 1);
+
+    printf("Boolean operations:\n");
+    CHECK_CT(mbedtls_ct_bool_ne(MBEDTLS_CT_FALSE, MBEDTLS_CT_FALSE), 0);
+    CHECK_CT(mbedtls_ct_bool_ne(MBEDTLS_CT_FALSE, MBEDTLS_CT_TRUE), 1);
+    CHECK_CT(mbedtls_ct_bool_ne(MBEDTLS_CT_TRUE, MBEDTLS_CT_FALSE), 1);
+    CHECK_CT(mbedtls_ct_bool_ne(MBEDTLS_CT_TRUE, MBEDTLS_CT_TRUE), 0);
+
+    CHECK_CT(mbedtls_ct_bool_and(MBEDTLS_CT_FALSE, MBEDTLS_CT_FALSE), 0);
+    CHECK_CT(mbedtls_ct_bool_and(MBEDTLS_CT_FALSE, MBEDTLS_CT_TRUE), 0);
+    CHECK_CT(mbedtls_ct_bool_and(MBEDTLS_CT_TRUE, MBEDTLS_CT_FALSE), 0);
+    CHECK_CT(mbedtls_ct_bool_and(MBEDTLS_CT_TRUE, MBEDTLS_CT_TRUE), 1);
+
+    CHECK_CT(mbedtls_ct_bool_or(MBEDTLS_CT_FALSE, MBEDTLS_CT_FALSE), 0);
+    CHECK_CT(mbedtls_ct_bool_or(MBEDTLS_CT_FALSE, MBEDTLS_CT_TRUE), 1);
+    CHECK_CT(mbedtls_ct_bool_or(MBEDTLS_CT_TRUE, MBEDTLS_CT_FALSE), 1);
+    CHECK_CT(mbedtls_ct_bool_or(MBEDTLS_CT_TRUE, MBEDTLS_CT_TRUE), 1);
+
+    CHECK_CT(mbedtls_ct_bool_not(MBEDTLS_CT_FALSE), 1);
+    CHECK_CT(mbedtls_ct_bool_not(MBEDTLS_CT_TRUE), 0);
 
     return !!failures;
 }
