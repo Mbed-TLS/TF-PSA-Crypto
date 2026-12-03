@@ -74,17 +74,30 @@ support_test_tf_psa_crypto_gcc_latest_opt () {
     type "$GCC_LATEST" >/dev/null 2>/dev/null
 }
 
-# Prepare for a non-regression for https://github.com/Mbed-TLS/mbedtls/issues/9814 :
-# test with GCC 15.
-# Eventually, $GCC_LATEST will be GCC 15 or above, and we can remove this
-# separate component.
-# For the time being, we don't make $GCC_LATEST be GCC 15 on the CI
-# platform, because that would break branches where #9814 isn't fixed yet.
+# Succeed if $1 is a GCC (not Clang) compiler whose major version is at least $2.
+is_gcc_at_least () {
+    type "$1" >/dev/null 2>/dev/null || return 1
+    printf '%s\n' \
+           '#if !defined(__GNUC__) || defined(__clang__) || __GNUC__ < '"$2" \
+           '#error "not GCC '"$2"' or above"' \
+           '#endif' |
+        "$1" -E -x c -o /dev/null - >/dev/null 2>/dev/null
+}
+
+# Non-regression for https://github.com/Mbed-TLS/mbedtls/issues/9814 :
+# test with GCC 15 or above.
+# This is not subsumed by component_test_tf_psa_crypto_gcc_latest_opt even
+# when $GCC_LATEST is GCC 15 or above, because the driver build is more
+# likely to reveal problems.
 support_test_tf_psa_crypto_gcc15_drivers_opt () {
     if type gcc-15 >/dev/null 2>/dev/null; then
         GCC_15=gcc-15
     elif [ -x /usr/local/gcc-15/bin/gcc-15 ]; then
         GCC_15=/usr/local/gcc-15/bin/gcc-15
+    elif is_gcc_at_least "$GCC_LATEST" 15; then
+        GCC_15=$GCC_LATEST
+    elif is_gcc_at_least gcc 15; then
+        GCC_15=gcc
     else
         return 1
     fi
