@@ -771,3 +771,6 @@ blake2s:"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f":"0001
 
 Blake2s negative tests
 blake2s_negative:
+
+Blake2s RFC 7693 Appendix E self-test (various digest/key lengths)
+blake2s_rfc7693_appendix_e_selftest:

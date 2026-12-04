@@ -1,5 +1,26 @@
 /* BEGIN_HEADER */
 #include "blake2_internal.h"
+
+#if defined(MBEDTLS_PSA_BUILTIN_ALG_BLAKE2S_HASH256) || \
+    defined(MBEDTLS_PSA_BUILTIN_ALG_BLAKE2B_HASH512)
+/* Deterministic byte sequence generator (Fibonacci generator) used to build
+ * messages and keys in the self-test of RFC 7693 Appendix E. */
+static void rfc7693_selftest_seq(uint8_t *out, size_t len, uint32_t seed)
+{
+    size_t i;
+    uint32_t t, a, b;
+
+    a = 0xDEAD4BAD * seed;
+    b = 1;
+
+    for (i = 0; i < len; i++) {
+        t = a + b;
+        a = b;
+        b = t;
+        out[i] = (t >> 24) & 0xFF;
+    }
+}
+#endif /* MBEDTLS_PSA_BUILTIN_ALG_BLAKE2S_HASH256 || MBEDTLS_PSA_BUILTIN_ALG_BLAKE2B_HASH512 */
 /* END_HEADER */
 
 /* BEGIN_DEPENDENCIES
@@ -135,6 +156,94 @@ void blake2b_negative()
     TEST_EQUAL(tf_psa_crypto_blake2b_init(&ctx, 64, NULL, 0), 0);
     TEST_EQUAL(tf_psa_crypto_blake2b_finish(&ctx, output, 63),
                TF_PSA_CRYPTO_ERR_BUFFER_TOO_SMALL);
+
+exit:
+    tf_psa_crypto_blake2b_free(&ctx);
+}
+/* END_CASE */
+
+/* BEGIN_CASE depends_on:MBEDTLS_PSA_BUILTIN_ALG_BLAKE2S_HASH256 */
+void blake2s_rfc7693_appendix_e_selftest()
+{
+    static const uint8_t blake2s_res[32] = {
+        0x6A, 0x41, 0x1F, 0x08, 0xCE, 0x25, 0xAD, 0xCD,
+        0xFB, 0x02, 0xAB, 0xA6, 0x41, 0x45, 0x1C, 0xEC,
+        0x53, 0xC5, 0x98, 0xB2, 0x4F, 0x4F, 0xC7, 0x87,
+        0xFB, 0xDC, 0x88, 0x79, 0x7F, 0x4C, 0x1D, 0xFE
+    };
+    static const size_t b2s_md_len[4] = { 16, 20, 28, 32 };
+    static const size_t b2s_in_len[6] = { 0, 3, 64, 65, 255, 1024 };
+    tf_psa_crypto_blake2s_context ctx;
+    uint8_t in[1024], md[32], key[32];
+    size_t i, j, outlen, inlen;
+
+    /* 256-bit hash for testing */
+    TEST_EQUAL(tf_psa_crypto_blake2s_init(&ctx, 32, NULL, 0), 0);
+
+    for (i = 0; i < ARRAY_LENGTH(b2s_md_len); i++) {
+        outlen = b2s_md_len[i];
+        for (j = 0; j < ARRAY_LENGTH(b2s_in_len); j++) {
+            inlen = b2s_in_len[j];
+
+            /* unkeyed hash */
+            rfc7693_selftest_seq(in, inlen, (uint32_t) inlen);
+            TEST_EQUAL(tf_psa_crypto_blake2s(in, inlen, NULL, 0, md, outlen), 0);
+            tf_psa_crypto_blake2s_update(&ctx, md, outlen);
+
+            /* keyed hash */
+            rfc7693_selftest_seq(key, outlen, (uint32_t) outlen);
+            TEST_EQUAL(tf_psa_crypto_blake2s(in, inlen, key, outlen, md, outlen), 0);
+            tf_psa_crypto_blake2s_update(&ctx, md, outlen);
+        }
+    }
+
+    /* compute and compare the hash of hashes */
+    TEST_EQUAL(tf_psa_crypto_blake2s_finish(&ctx, md, 32), 0);
+    TEST_MEMORY_COMPARE(md, 32, blake2s_res, sizeof(blake2s_res));
+
+exit:
+    tf_psa_crypto_blake2s_free(&ctx);
+}
+/* END_CASE */
+
+/* BEGIN_CASE depends_on:MBEDTLS_PSA_BUILTIN_ALG_BLAKE2B_HASH512 */
+void blake2b_rfc7693_appendix_e_selftest()
+{
+    static const uint8_t blake2b_res[32] = {
+        0xC2, 0x3A, 0x78, 0x00, 0xD9, 0x81, 0x23, 0xBD,
+        0x10, 0xF5, 0x06, 0xC6, 0x1E, 0x29, 0xDA, 0x56,
+        0x03, 0xD7, 0x63, 0xB8, 0xBB, 0xAD, 0x2E, 0x73,
+        0x7F, 0x5E, 0x76, 0x5A, 0x7B, 0xCC, 0xD4, 0x75
+    };
+    static const size_t b2b_md_len[4] = { 20, 32, 48, 64 };
+    static const size_t b2b_in_len[6] = { 0, 3, 128, 129, 255, 1024 };
+    tf_psa_crypto_blake2b_context ctx;
+    uint8_t in[1024], md[64], key[64];
+    size_t i, j, outlen, inlen;
+
+    /* 256-bit hash for testing */
+    TEST_EQUAL(tf_psa_crypto_blake2b_init(&ctx, 32, NULL, 0), 0);
+
+    for (i = 0; i < ARRAY_LENGTH(b2b_md_len); i++) {
+        outlen = b2b_md_len[i];
+        for (j = 0; j < ARRAY_LENGTH(b2b_in_len); j++) {
+            inlen = b2b_in_len[j];
+
+            /* unkeyed hash */
+            rfc7693_selftest_seq(in, inlen, (uint32_t) inlen);
+            TEST_EQUAL(tf_psa_crypto_blake2b(in, inlen, NULL, 0, md, outlen), 0);
+            tf_psa_crypto_blake2b_update(&ctx, md, outlen);
+
+            /* keyed hash */
+            rfc7693_selftest_seq(key, outlen, (uint32_t) outlen);
+            TEST_EQUAL(tf_psa_crypto_blake2b(in, inlen, key, outlen, md, outlen), 0);
+            tf_psa_crypto_blake2b_update(&ctx, md, outlen);
+        }
+    }
+
+    /* compute and compare the hash of hashes */
+    TEST_EQUAL(tf_psa_crypto_blake2b_finish(&ctx, md, 32), 0);
+    TEST_MEMORY_COMPARE(md, 32, blake2b_res, sizeof(blake2b_res));
 
 exit:
     tf_psa_crypto_blake2b_free(&ctx);

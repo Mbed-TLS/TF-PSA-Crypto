@@ -1,4 +1,4 @@
-Blake2s RFC 7693 Appendix A ("abc")
+Blake2b RFC 7693 Appendix A ("abc")
 blake2b:"":"616263":"BA80A53F981C4D0D6A2797B69F12F6E94C212F14685AC4B74B12BB6FDBFFA2D17D87C5392AAB792DC252D5DE4533CC9518D38AA8DBF1925AB92386EDD4009923"
 
 Blake2b KAT #0 (msg len=0)
@@ -771,3 +771,6 @@ blake2b:"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f2021222
 
 Blake2b negative tests
 blake2b_negative:
+
+Blake2b RFC 7693 Appendix E self-test (various digest/key lengths)
+blake2b_rfc7693_appendix_e_selftest:
