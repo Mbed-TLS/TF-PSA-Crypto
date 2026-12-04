@@ -112,6 +112,34 @@ component_tf_psa_crypto_test_full_clang () {
     make test
 }
 
+component_test_full_no_deprecated () {
+    msg "build: full_no_deprecated config"
+    scripts/config.py full_no_deprecated
+
+    cmake -S "$TF_PSA_CRYPTO_ROOT_DIR" -B "$OUT_OF_SOURCE_DIR" \
+        -DCMAKE_C_FLAGS='-O'
+    cmake --build "$OUT_OF_SOURCE_DIR"
+
+    msg "test: full_no_deprecated config"
+    cmake -E chdir "$OUT_OF_SOURCE_DIR" ctest --output-on-failure
+}
+
+component_test_full_no_deprecated_deprecated_warning () {
+    # Test that "full_no_deprecated" builds without using deprecated APIs.
+    # Keep deprecated APIs visible and enable deprecation warnings (made
+    # fatal) so that any use is detected.
+    msg "build: full_no_deprecated config, MBEDTLS_DEPRECATED_WARNING"
+    scripts/config.py full_no_deprecated
+    scripts/config.py unset MBEDTLS_DEPRECATED_REMOVED
+    scripts/config.py set MBEDTLS_DEPRECATED_WARNING
+
+    cmake -S "$TF_PSA_CRYPTO_ROOT_DIR" -B "$OUT_OF_SOURCE_DIR" -DCMAKE_C_FLAGS='-O'
+    cmake --build "$OUT_OF_SOURCE_DIR"
+
+    msg "test: full_no_deprecated config, MBEDTLS_DEPRECATED_WARNING"
+    cmake -E chdir "$OUT_OF_SOURCE_DIR" ctest --output-on-failure
+}
+
 component_tf_psa_crypto_test_default_no_deprecated () {
     # Test that removing the deprecated features from the default
     # configuration leaves something consistent.
