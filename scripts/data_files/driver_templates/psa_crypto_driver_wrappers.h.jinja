@@ -2767,6 +2767,7 @@ static inline psa_status_t psa_driver_wrapper_mac_verify(
              * cycle through all known transparent accelerators */
 #if defined(PSA_CRYPTO_ACCELERATOR_DRIVER_PRESENT)
 #if defined(PSA_CRYPTO_DRIVER_TEST)
+#if defined(MBEDTLS_TEST_DRIVER_MAC_VERIFY)
             status = mbedtls_test_transparent_mac_verify(
                 attributes, key_buffer, key_buffer_size, alg,
                 input, input_length,
@@ -2774,6 +2775,7 @@ static inline psa_status_t psa_driver_wrapper_mac_verify(
             /* Declared with fallback == true */
             if( status != PSA_ERROR_NOT_SUPPORTED )
                 return( status );
+#endif /* MBEDTLS_TEST_DRIVER_MAC_VERIFY */
 #endif /* PSA_CRYPTO_DRIVER_TEST */
 #endif /* PSA_CRYPTO_ACCELERATOR_DRIVER_PRESENT */
             /* Fell through, meaning no driver supports this operation.
@@ -2784,11 +2786,17 @@ static inline psa_status_t psa_driver_wrapper_mac_verify(
 #if defined(PSA_CRYPTO_ACCELERATOR_DRIVER_PRESENT)
 #if defined(PSA_CRYPTO_DRIVER_TEST)
         case PSA_CRYPTO_TEST_DRIVER_LOCATION:
+#if defined(MBEDTLS_TEST_DRIVER_MAC_VERIFY)
             status = mbedtls_test_opaque_mac_verify(
                 attributes, key_buffer, key_buffer_size, alg,
                 input, input_length,
                 mac, mac_length );
             return( status );
+#else /* MBEDTLS_TEST_DRIVER_MAC_VERIFY */
+            /* The test driver has no mac_verify entry point in this
+             * configuration: the core falls back to mac_compute. */
+            return( PSA_ERROR_NOT_SUPPORTED );
+#endif /* MBEDTLS_TEST_DRIVER_MAC_VERIFY */
 #endif /* PSA_CRYPTO_DRIVER_TEST */
 #endif /* PSA_CRYPTO_ACCELERATOR_DRIVER_PRESENT */
         default:
