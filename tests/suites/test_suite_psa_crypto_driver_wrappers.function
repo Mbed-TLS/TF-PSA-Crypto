@@ -1996,16 +1996,59 @@ void mac_verify(int key_type_arg,
                 int alg_arg,
                 data_t *input,
                 data_t *expected_mac,
-                int forced_status_arg)
+                int forced_status_arg,
+                int location_arg)
 {
     mbedtls_svc_key_id_t key = MBEDTLS_SVC_KEY_ID_INIT;
     psa_key_type_t key_type = key_type_arg;
     psa_algorithm_t alg = alg_arg;
     psa_mac_operation_t operation = psa_mac_operation_init_short();
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    psa_key_lifetime_t lifetime =
+        PSA_KEY_LIFETIME_FROM_PERSISTENCE_AND_LOCATION(
+            PSA_KEY_PERSISTENCE_VOLATILE, location_arg);
     psa_status_t status = PSA_ERROR_GENERIC_ERROR;
     psa_status_t forced_status = forced_status_arg;
+    psa_status_t expected_status;
+    unsigned long expected_hits_verify;
+    unsigned long expected_hits_compute;
+    unsigned long expected_hits;
+#if defined(MBEDTLS_TEST_DRIVER_MAC_VERIFY)
+    /* The test driver provides a mac_verify entry point in this
+     * configuration, so it is always called first. */
+    const unsigned long driver_verify_hits = 1;
+#else
+    /* The test driver has no mac_verify entry point in this configuration:
+     * the core falls back to mac_compute directly. */
+    const unsigned long driver_verify_hits = 0;
+#endif
     mbedtls_test_driver_mac_hooks = mbedtls_test_driver_mac_hooks_init();
+
+    expected_hits_verify = driver_verify_hits;
+    if (forced_status == PSA_ERROR_NOT_SUPPORTED) {
+        /* The driver's mac_verify (if any) and mac_compute both decline
+         * the operation. */
+        expected_hits_compute = 1;
+    } else if (driver_verify_hits == 1) {
+        /* mac_verify handled the operation, with success or an error. */
+        expected_hits_compute = 0;
+    } else {
+        /* No mac_verify entry point: the core falls back to mac_compute. */
+        expected_hits_compute = 1;
+    }
+    expected_hits = expected_hits_verify + expected_hits_compute;
+
+    if (forced_status == PSA_SUCCESS) {
+        expected_status = PSA_SUCCESS;
+    } else if (forced_status == PSA_ERROR_NOT_SUPPORTED) {
+        /* For a local key the builtin computes the MAC after the driver
+         * declined it (the test cases rely on the builtin being present);
+         * an opaque key has no builtin fallback. */
+        expected_status = (location_arg == PSA_KEY_LOCATION_LOCAL_STORAGE) ?
+                          PSA_SUCCESS : PSA_ERROR_NOT_SUPPORTED;
+    } else {
+        expected_status = forced_status;
+    }
 
     TEST_ASSERT(expected_mac->len <= PSA_MAC_MAX_SIZE);
 
@@ -2014,6 +2057,7 @@ void mac_verify(int key_type_arg,
     psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_VERIFY_HASH);
     psa_set_key_algorithm(&attributes, alg);
     psa_set_key_type(&attributes, key_type);
+    psa_set_key_lifetime(&attributes, lifetime);
 
     PSA_ASSERT(psa_import_key(&attributes, key_data->x, key_data->len,
                               &key));
@@ -2026,16 +2070,19 @@ void mac_verify(int key_type_arg,
     status = psa_mac_verify(key, alg,
                             input->x, input->len,
                             expected_mac->x, expected_mac->len);
-    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits, 1);
-    if (forced_status == PSA_SUCCESS ||
-        forced_status == PSA_ERROR_NOT_SUPPORTED) {
-        PSA_ASSERT(status);
-    } else {
-        TEST_EQUAL(forced_status, status);
-    }
+    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits_verify,
+               expected_hits_verify);
+    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits_compute,
+               expected_hits_compute);
+    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits, expected_hits);
+    TEST_EQUAL(expected_status, status);
 
     PSA_ASSERT(psa_mac_abort(&operation));
-    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits, 1);
+    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits_verify,
+               expected_hits_verify);
+    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits_compute,
+               expected_hits_compute);
+    TEST_EQUAL(mbedtls_test_driver_mac_hooks.hits, expected_hits);
 exit:
     psa_mac_abort(&operation);
     psa_destroy_key(key);
