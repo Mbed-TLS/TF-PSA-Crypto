@@ -13,11 +13,19 @@ documentation](https://mbed-tls.readthedocs.io/en/latest/project/vulnerabilities
 Its primary goal is to ensure fixes are ready to be deployed when the issue
 goes public.
 
-## Maintained branches
+## Scope
+
+### Maintained branches
 
 Only the maintained branches, as listed in [`BRANCHES.md`](BRANCHES.md),
 get security fixes.
 Users are urged to always use the latest version of a maintained branch.
+
+### Project scope
+
+This security policy applies to the TF-PSA-Crypto library, built from code in this repository and its submodules.
+
+Builds of the library involving third-party code that is not bundled with TF-PSA-Crypto are out of scope. For example, if you have found a vulnerability in a third-party platform integration, please report it to the maintainer of that integration. Vulnerabilities in platform-specific code (such as assembly code) are in scope if that code is located in the TF-PSA-Crypto repository: TF-PSA-Crypto does not have “platform owners” in the sense used by TrustedFirmware.
 
 ## Threat model
 
@@ -101,6 +109,22 @@ injection).
 TF-PSA-Crypto doesn't make any security guarantees against physical attacks. If
 physical attacks are present in a use case or a user application's threat
 model, they need to be mitigated by physical countermeasures.
+
+### Second lines of defense
+
+Some things are not fully security objectives, but we still make an effort.
+
+#### Zeroization
+
+Our coding standards require wiping (“zeroizing”) sensitive data before freeing a buffer. This does not directly prevent attacks, but reduces the impact of memory disclosure vulnerabilities.
+
+We apply the usual bug handling process for missing zeroization (file and fix in public), although changelog entries go in the “Security” section, as this is hardening.
+
+#### API misuse
+
+When we design new interfaces of TF-PSA-Crypto, we try to provide safe defaults and to prevent obviously dangerous usage patterns. However, there is no way to prevent all insecure usage. Integrators configuring the library, and programmers writing applications, must read the documentation and apply recognized secure engineering principles.
+
+If we believe that the library does not sufficiently protect against insecure usage, we may occasionally issue an security advisory, either with a documentation update or a behavior change or both. The decision to change the behavior is based on an assessment of the likelihood and impact of misuse, weighed against the likelihood and disruption to safe usage.
 
 ### Caveats
 
