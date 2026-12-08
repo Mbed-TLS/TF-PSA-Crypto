@@ -58,6 +58,10 @@ void mbedtls_block_cipher_free(mbedtls_block_cipher_context_t *ctx)
 #if defined(MBEDTLS_BLOCK_CIPHER_SOME_PSA)
     if (ctx->engine == MBEDTLS_BLOCK_CIPHER_ENGINE_PSA) {
         psa_destroy_key(ctx->psa_key_id);
+        /* Forget the key, so a second free cannot destroy a reused ID. */
+        ctx->psa_key_id = MBEDTLS_SVC_KEY_ID_INIT;
+        ctx->engine = MBEDTLS_BLOCK_CIPHER_ENGINE_LEGACY;
+        ctx->id = MBEDTLS_BLOCK_CIPHER_ID_NONE;
         return;
     }
 #endif

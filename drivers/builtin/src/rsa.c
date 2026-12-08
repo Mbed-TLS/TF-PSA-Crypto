@@ -2499,6 +2499,11 @@ void mbedtls_rsa_free(mbedtls_rsa_context *ctx)
     mbedtls_mpi_free(&ctx->DQ);
     mbedtls_mpi_free(&ctx->DP);
 #endif /* MBEDTLS_RSA_NO_CRT */
+
+    /* Reset the remaining fields to their mbedtls_rsa_init() values. */
+    ctx->len = 0;
+    ctx->padding = MBEDTLS_RSA_PKCS_V15;
+    ctx->hash_id = MBEDTLS_MD_NONE;
 }
 
 #if defined(MBEDTLS_SELF_TEST)
