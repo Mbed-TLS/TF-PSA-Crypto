@@ -73,6 +73,7 @@ void mbedtls_ecjpake_free(mbedtls_ecjpake_context *ctx)
 
     ctx->md_type = MBEDTLS_MD_NONE;
     mbedtls_ecp_group_free(&ctx->grp);
+    ctx->point_format = MBEDTLS_ECP_PF_UNCOMPRESSED;
 
     mbedtls_ecp_point_free(&ctx->Xm1);
     mbedtls_ecp_point_free(&ctx->Xm2);

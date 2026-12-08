@@ -25,6 +25,11 @@ class CoverageTask(outcome_analysis.CoverageTask):
     # covered by Mbed TLS testing.
     # https://github.com/Mbed-TLS/TF-PSA-Crypto/issues/740
     IGNORED_TESTS = {
+        'test_suite_block_cipher': [
+            # Needs AES from a PSA driver with built-in GCM or CCM, as in
+            # component_test_full_block_cipher_psa_dispatch in Mbed TLS.
+            'PSA engine: free forgets the destroyed key',
+        ],
         'test_suite_config.psa_boolean': [
             'Config: !MBEDTLS_PLATFORM_C',
             'Config: !MBEDTLS_PSA_CRYPTO_C',
