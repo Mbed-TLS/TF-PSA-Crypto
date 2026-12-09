@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 2.8.12)
+cmake_minimum_required(VERSION 3.20.2)
 
 #
 # Simulate configuring and building TF-PSA-Crypto as the user might do it.
