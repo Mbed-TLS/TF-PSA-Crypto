@@ -24,17 +24,6 @@ include(CMakePackageConfigHelpers)
 # cmake_print_properties(), cmake_print_variables().
 include(CMakePrintHelpers)
 
-# https://cmake.org/cmake/help/latest/policy/CMP0011.html
-# Setting this policy is required in CMake >= 3.18.0, otherwise a warning is generated. The OLD
-# policy setting is deprecated, and will be removed in future versions.
-cmake_policy(SET CMP0011 NEW)
-# https://cmake.org/cmake/help/latest/policy/CMP0012.html
-# Setting the CMP0012 policy to NEW is required for FindPython3 to work with CMake 3.18.2
-# (there is a bug in this particular version), otherwise, setting the CMP0012 policy is required
-# for CMake versions >= 3.18.3 otherwise a deprecated warning is generated. The OLD policy setting
-# is deprecated and will be removed in future versions.
-cmake_policy(SET CMP0012 NEW)
-
 set(TF_PSA_CRYPTO_VERSION 1.3.0)
 set(TF_PSA_CRYPTO_SOVERSION 2)
 
@@ -580,9 +569,5 @@ if(NOT DISABLE_PACKAGE_CONFIG_AND_INSTALL)
         DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/TF-PSA-Crypto"
         FILE "TF-PSA-CryptoTargets.cmake")
 
-    # Do not export the package by default
-    cmake_policy(SET CMP0090 NEW)
-
-    # Make this package visible to the system
     export(PACKAGE TF-PSA-Crypto)
 endif()
