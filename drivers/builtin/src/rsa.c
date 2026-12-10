@@ -704,7 +704,7 @@ int mbedtls_rsa_gen_key(mbedtls_rsa_context *ctx,
 
     mbedtls_mpi_init(&H);
 
-    if (exponent < 3 || nbits % 2 != 0) {
+    if (exponent < 3 || exponent % 2 == 0 || nbits % 2 != 0) {
         ret = MBEDTLS_ERR_RSA_BAD_INPUT_DATA;
         goto cleanup;
     }
