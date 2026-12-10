@@ -259,7 +259,7 @@ component_tf_psa_crypto_build_config_options () {
     mv include include.moved
     mkdir consumer
     cat >consumer/CMakeLists.txt <<EOF
-cmake_minimum_required(VERSION 3.5.1)
+cmake_minimum_required(VERSION 3.20.2)
 project(consumer C)
 find_package(TF-PSA-Crypto REQUIRED CONFIG)
 add_executable(consumer
