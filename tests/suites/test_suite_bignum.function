@@ -76,6 +76,31 @@ static int mbedtls_test_mpi_miller_rabin_determinizer(void *state,
 
     return 0;
 }
+
+/*
+ * Random generator that always returns the same byte value, and fails after
+ * a given number of calls.
+ */
+typedef struct mbedtls_test_mpi_stuck_random {
+    unsigned char byte;
+    size_t calls_left;
+} mbedtls_test_mpi_stuck_random;
+
+static int mbedtls_test_mpi_stuck_rand(void *state, unsigned char *buf,
+                                       size_t len)
+{
+    mbedtls_test_mpi_stuck_random *random =
+        (mbedtls_test_mpi_stuck_random *) state;
+
+    if (random->calls_left == 0) {
+        return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
+    }
+    random->calls_left--;
+
+    memset(buf, random->byte, len);
+
+    return 0;
+}
 #endif /* MBEDTLS_GENPRIME */
 
 /* Random generator that is told how many bytes to return. */
@@ -1471,6 +1496,27 @@ void mpi_gen_prime(int bits, int flags, int ref_ret)
                                                  NULL) == 0);
         }
     }
+
+exit:
+    mbedtls_mpi_free(&X);
+}
+/* END_CASE */
+
+/* BEGIN_CASE depends_on:MBEDTLS_GENPRIME */
+void mpi_gen_prime_stuck_rng(int bits, int byte)
+{
+    mbedtls_mpi X;
+    /* An RNG stuck on one value never yields a prime, so the search must
+     * give up. Allow many more RNG calls than it needs for that: if it
+     * does not give up, the RNG fails and so does the test, instead of
+     * looping forever. */
+    mbedtls_test_mpi_stuck_random random = { (unsigned char) byte, 1000000 };
+
+    mbedtls_mpi_init(&X);
+
+    TEST_EQUAL(mbedtls_mpi_gen_prime(&X, bits, 0,
+                                     mbedtls_test_mpi_stuck_rand, &random),
+               MBEDTLS_ERR_MPI_NOT_ACCEPTABLE);
 
 exit:
     mbedtls_mpi_free(&X);

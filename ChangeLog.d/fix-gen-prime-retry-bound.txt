@@ -1,0 +1,5 @@
+Bugfix
+   * mbedtls_mpi_gen_prime() (used by RSA key generation) no longer loops
+     forever when the RNG keeps returning the same output. It now gives up
+     with MBEDTLS_ERR_MPI_NOT_ACCEPTABLE after 100 * nbits candidates,
+     which a working RNG reaches with negligible probability.
