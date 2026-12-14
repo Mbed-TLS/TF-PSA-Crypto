@@ -25,7 +25,9 @@ Users are urged to always use the latest version of a maintained branch.
 
 This security policy applies to the TF-PSA-Crypto library, built from code in this repository and its submodules.
 
-Builds of the library involving third-party code that is not bundled with TF-PSA-Crypto are out of scope. For example, if you have found a vulnerability in a third-party platform integration, please report it to the maintainer of that integration. Vulnerabilities in platform-specific code (such as assembly code) are in scope if that code is located in the TF-PSA-Crypto repository: TF-PSA-Crypto does not have “platform owners” in the sense used by TrustedFirmware.
+Builds of the library involving third-party code that is not bundled with TF-PSA-Crypto are out of scope. For example, if you have found a vulnerability in a third-party platform integration, please report it to the maintainer of that integration
+
+Vulnerabilities in platform-specific code (such as assembly code) are in scope if that code is located in the TF-PSA-Crypto repository. (TF-PSA-Crypto does not have “platform owners” in the sense used by TrustedFirmware.)
 
 ## Threat model
 
@@ -124,7 +126,7 @@ We apply the usual bug handling process for missing zeroization (file and fix in
 
 When we design new interfaces of TF-PSA-Crypto, we try to provide safe defaults and to prevent obviously dangerous usage patterns. However, there is no way to prevent all insecure usage. Integrators configuring the library, and programmers writing applications, must read the documentation and apply recognized secure engineering principles.
 
-If we believe that the library does not sufficiently protect against insecure usage, we may occasionally issue an security advisory, either with a documentation update or a behavior change or both. The decision to change the behavior is based on an assessment of the likelihood and impact of misuse, weighed against the likelihood and disruption to safe usage.
+If we believe that the library does not sufficiently protect against insecure usage, we may occasionally issue a security advisory, either with a documentation update or a behavior change or both. The decision to change the behavior is based on an assessment of the likelihood and impact of misuse, weighed against the likelihood and disruption to safe usage.
 
 ### Caveats
 
