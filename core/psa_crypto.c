@@ -338,14 +338,15 @@ static int psa_is_dh_key_size_valid(size_t bits)
           MBEDTLS_PSA_BUILTIN_KEY_TYPE_DH_PUBLIC_KEY ||
           PSA_WANT_KEY_TYPE_DH_KEY_PAIR_GENERATE */
 
+#if defined(PSA_WANT_KEY_TYPE_ML_DSA_PUBLIC_KEY)
 /* Check that the parameter set specified by *bits matches
- * the representation size of the ML-DSA public key.
- * Infer the parameter set from the representation size
- * if *bits is set to zero.
+ * the representation size of the ML-DSA public key or key pair.
+ *
+ * If it is a public key and *bits is set to zero,
+ * infer the parameter set from the representation size.
  *
  * Only ML-DSA-87 is supported.
  */
-#if defined(PSA_WANT_KEY_TYPE_ML_DSA_PUBLIC_KEY)
 static psa_status_t psa_validate_ml_dsa_key_bits(psa_key_type_t type,
                                                  size_t data_length,
                                                  size_t *bits)
