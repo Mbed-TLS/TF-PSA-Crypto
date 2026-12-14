@@ -217,9 +217,12 @@ If what is False, announce that the job has failed.'''
         except c_build_helper.CompileError as e:
             # Read the command line output to find out which setting has been failed
             failed = {m.group(1) for m in re.finditer('.*#error "(.*)"', e.message) if m}
-            log_line('Inconsistent config option(s):')
-            for option in sorted(failed):
-                log_line('  ' + option)
+            if failed:
+                log_line('Inconsistent config option(s):')
+                for option in sorted(failed):
+                    log_line('  ' + option)
+            else:
+                log_line(e.message)
             return False
 
         finally:
