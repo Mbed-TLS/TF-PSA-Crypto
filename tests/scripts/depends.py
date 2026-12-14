@@ -194,7 +194,7 @@ If what is False, announce that the job has failed.'''
         log_command(['consistency check'])
         c_name = None
         exe_name = None
-        header = ('#define TF_PSA_CRYPTO_CONFIG_FILE "' + config_file + '"\n'
+        header = (f'#define TF_PSA_CRYPTO_CONFIG_FILE "{config_file}"\n'
                   '#include "tf-psa-crypto/build_info.h"\n')
 
         # Generate a C error directive for each setting to test if it is active
@@ -420,7 +420,7 @@ Each job in the domain disables one of the specified symbols.
             self.jobs.append(job)
 
 class DualDomain(ExclusiveDomain, ComplementaryDomain): # pylint: disable=too-few-public-methods
-    """A domain that contains both the ExclusiveDomain and BaseDomain tests.
+    """A domain that contains both the ExclusiveDomain and ComplementaryDomain tests.
 Both parent class __init__ calls are performed in any order and
 each call adds respective jobs. The job array initialization is done once in
 BaseDomain, before the parent __init__ calls."""
