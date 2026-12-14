@@ -3025,6 +3025,7 @@ void pake_operations(data_t *pw_data, int forced_status_setup_arg, int forced_st
         PSA_PAKE_PRIMITIVE_TYPE_ECC,
         PSA_ECC_FAMILY_SECP_R1, 256);
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    psa_key_attributes_t attributes_shared = PSA_KEY_ATTRIBUTES_INIT;
     unsigned char *input_buffer = NULL;
     const psa_algorithm_t alg = PSA_ALG_JPAKE(PSA_ALG_SHA_256);
 
@@ -3057,6 +3058,11 @@ void pake_operations(data_t *pw_data, int forced_status_setup_arg, int forced_st
         PSA_ASSERT(psa_import_key(&attributes, pw_data->x, pw_data->len,
                                   &key));
     }
+
+    /* The shared key may only be of type DERIVE or HMAC. */
+    psa_set_key_usage_flags(&attributes_shared, PSA_KEY_USAGE_DERIVE);
+    psa_set_key_algorithm(&attributes_shared, PSA_ALG_HKDF(PSA_ALG_SHA_256));
+    psa_set_key_type(&attributes_shared, PSA_KEY_TYPE_DERIVE);
 
     psa_pake_cs_set_algorithm(&cipher_suite, alg);
     psa_pake_cs_set_primitive(&cipher_suite, primitive);
@@ -3154,7 +3160,8 @@ void pake_operations(data_t *pw_data, int forced_status_setup_arg, int forced_st
             memset(&mbedtls_test_driver_pake_hooks.hits, 0,
                    sizeof(mbedtls_test_driver_pake_hooks.hits));
 
-            TEST_EQUAL(psa_pake_get_shared_key(&operation, &attributes, &shared_key_id),
+            TEST_EQUAL(psa_pake_get_shared_key(&operation, &attributes_shared,
+                                               &shared_key_id),
                        expected_status);
 
             psa_key_derivation_input_key(&implicit_key,
@@ -3219,6 +3226,7 @@ void ecjpake_rounds(int alg_arg, int primitive_arg,
     mbedtls_svc_key_id_t key = MBEDTLS_SVC_KEY_ID_INIT;
     mbedtls_svc_key_id_t shared_key_id = MBEDTLS_SVC_KEY_ID_INIT;
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    psa_key_attributes_t attributes_shared = PSA_KEY_ATTRIBUTES_INIT;
     psa_key_derivation_operation_t server_derive =
         psa_key_derivation_operation_init_short();
     psa_key_derivation_operation_t client_derive =
@@ -3240,6 +3248,11 @@ void ecjpake_rounds(int alg_arg, int primitive_arg,
     psa_set_key_type(&attributes, PSA_KEY_TYPE_PASSWORD);
     PSA_ASSERT(psa_import_key(&attributes, pw_data->x, pw_data->len,
                               &key));
+
+    /* The shared key may only be of type DERIVE or HMAC. */
+    psa_set_key_usage_flags(&attributes_shared, PSA_KEY_USAGE_DERIVE);
+    psa_set_key_algorithm(&attributes_shared, PSA_ALG_HKDF(PSA_ALG_SHA_256));
+    psa_set_key_type(&attributes_shared, PSA_KEY_TYPE_DERIVE);
 
     psa_pake_cs_set_algorithm(&cipher_suite, alg);
     psa_pake_cs_set_primitive(&cipher_suite, primitive_arg);
@@ -3288,7 +3301,8 @@ void ecjpake_rounds(int alg_arg, int primitive_arg,
         pake_expected_hit_count++;
     }
 
-    PSA_ASSERT(psa_pake_get_shared_key(&server, &attributes, &shared_key_id));
+    PSA_ASSERT(psa_pake_get_shared_key(&server, &attributes_shared,
+                                       &shared_key_id));
     TEST_EQUAL(mbedtls_test_driver_pake_hooks.hits.total,
                pake_in_driver ? pake_expected_hit_count++ : pake_expected_hit_count);
 
@@ -3300,7 +3314,8 @@ void ecjpake_rounds(int alg_arg, int primitive_arg,
         pake_expected_hit_count++;
     }
 
-    PSA_ASSERT(psa_pake_get_shared_key(&client, &attributes, &shared_key_id));
+    PSA_ASSERT(psa_pake_get_shared_key(&client, &attributes_shared,
+                                       &shared_key_id));
     TEST_EQUAL(mbedtls_test_driver_pake_hooks.hits.total,
                pake_in_driver ? pake_expected_hit_count++ : pake_expected_hit_count);
 

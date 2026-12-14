@@ -9627,6 +9627,18 @@ psa_status_t psa_pake_get_shared_key(psa_pake_operation_t *operation,
         goto exit;
     }
 
+    /* All PAKE algorithms can output a key of type PSA_KEY_TYPE_DERIVE or
+     * PSA_KEY_TYPE_HMAC.  Algorithms that produce a pseudorandom shared
+     * secret can also output block cipher key types; none of those is
+     * implemented yet, so the restriction currently applies to every
+     * algorithm.  Drivers can assume that the core enforces this before
+     * calling the pake_get_shared_key driver entry point. */
+    if (psa_get_key_type(attributes) != PSA_KEY_TYPE_HMAC &&
+        psa_get_key_type(attributes) != PSA_KEY_TYPE_DERIVE) {
+        status = PSA_ERROR_INVALID_ARGUMENT;
+        goto exit;
+    }
+
     status = psa_driver_wrapper_pake_get_shared_key(operation,
                                                     shared_key,
                                                     sizeof(shared_key),

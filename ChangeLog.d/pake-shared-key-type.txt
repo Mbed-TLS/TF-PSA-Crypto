@@ -1,0 +1,7 @@
+Bugfix
+   * psa_pake_get_shared_key() now enforces the documented restriction on
+     the type of the output key: only PSA_KEY_TYPE_HMAC and
+     PSA_KEY_TYPE_DERIVE are accepted. The type restriction was documented
+     and required by the PSA Crypto API, but was not enforced, which made it
+     easier to build an insecure protocol around a non-uniform PAKE output.
+     The check is in the core, so drivers can rely on it.
