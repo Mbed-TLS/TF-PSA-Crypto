@@ -1054,14 +1054,16 @@ component_test_full_no_key_derivation () {
     cd "$OUT_OF_SOURCE_DIR"
     cmake -D CMAKE_BUILD_TYPE:String=Release "$TF_PSA_CRYPTO_ROOT_DIR"
 
-    # Check before optimization the absence of `psa_key_derivation_setup_kdf()`:
-    # this helper is present if any built-in KDF is enabled. This should help
-    # catch cases where support for a new KDF is added but this component not
-    # updated.
+    cmake --build .
+
+    # Build and inspect psa_crypto.c.i, which the full build does not produce.
+    # Check that psa_key_derivation_setup_kdf() is absent: its presence would
+    # indicate a built-in KDF missing from the list above. Use psa_crypto.c.i,
+    # the result of preprocessing psa_crypto.c, because optimization could
+    # inline this static function and remove its separate definition from the
+    # object file.
     cmake --build core --target psa_crypto.c.i
     not grep psa_key_derivation_setup_kdf core/CMakeFiles/tfpsacrypto.dir/psa_crypto.c.i
-
-    cmake --build .
 
     msg "test: full config without key derivation algorithms"
     ctest
