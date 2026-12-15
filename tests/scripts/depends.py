@@ -514,7 +514,7 @@ def run(options, job, conf, colors=NO_COLORS):
     directory_name = ('no-' + job.name[1:]
                       if job.name.startswith('!') else job.name)
     job.build_dir = os.path.join(os.path.abspath(options.build_parent_dir),
-                                directory_name + '-depends-py')
+                                 directory_name + '-depends-py')
     if os.path.exists(job.build_dir):
         shutil.rmtree(job.build_dir)
     os.mkdir(job.build_dir)
