@@ -125,6 +125,18 @@ void blake2s_negative()
     TEST_EQUAL(tf_psa_crypto_blake2s_init(&ctx, 32, key, 33),
                TF_PSA_CRYPTO_ERR_BAD_INPUT_DATA);
 
+    /* One-shot function: outlen == 0 */
+    TEST_EQUAL(tf_psa_crypto_blake2s(NULL, 0, NULL, 0, output, 0),
+               TF_PSA_CRYPTO_ERR_BAD_INPUT_DATA);
+
+    /* One-shot function: outlen > 32 */
+    TEST_EQUAL(tf_psa_crypto_blake2s(NULL, 0, NULL, 0, output, 33),
+               TF_PSA_CRYPTO_ERR_BAD_INPUT_DATA);
+
+    /* One-shot function: keylen > 32 */
+    TEST_EQUAL(tf_psa_crypto_blake2s(NULL, 0, key, 33, output, 32),
+               TF_PSA_CRYPTO_ERR_BAD_INPUT_DATA);
+
     /* finish() with an output buffer smaller than outlen */
     TEST_EQUAL(tf_psa_crypto_blake2s_init(&ctx, 32, NULL, 0), 0);
     TEST_EQUAL(tf_psa_crypto_blake2s_finish(&ctx, output, 31),
@@ -152,6 +164,18 @@ void blake2b_negative()
 
     /* keylen > 64 */
     TEST_EQUAL(tf_psa_crypto_blake2b_init(&ctx, 64, key, 65),
+               TF_PSA_CRYPTO_ERR_BAD_INPUT_DATA);
+
+    /* One-shot function: outlen == 0 */
+    TEST_EQUAL(tf_psa_crypto_blake2b(NULL, 0, NULL, 0, output, 0),
+               TF_PSA_CRYPTO_ERR_BAD_INPUT_DATA);
+
+    /* One-shot function: outlen > 64 */
+    TEST_EQUAL(tf_psa_crypto_blake2b(NULL, 0, NULL, 0, output, 65),
+               TF_PSA_CRYPTO_ERR_BAD_INPUT_DATA);
+
+    /* One-shot function: keylen > 64 */
+    TEST_EQUAL(tf_psa_crypto_blake2b(NULL, 0, key, 65, output, 64),
                TF_PSA_CRYPTO_ERR_BAD_INPUT_DATA);
 
     /* finish() with an output buffer smaller than outlen */
