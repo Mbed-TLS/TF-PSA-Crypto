@@ -62,6 +62,7 @@ void blake2s(data_t *key, data_t *src, data_t *hash)
 
 exit:
     tf_psa_crypto_blake2s_free(&ctx);
+    tf_psa_crypto_blake2s_free(&ctx2);
 }
 /* END_CASE */
 
@@ -101,6 +102,7 @@ void blake2b(data_t *key, data_t *src, data_t *hash)
 
 exit:
     tf_psa_crypto_blake2b_free(&ctx);
+    tf_psa_crypto_blake2b_free(&ctx2);
 }
 /* END_CASE */
 
