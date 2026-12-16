@@ -2063,7 +2063,9 @@ static int rsa_rsassa_pkcs1_v15_encode(mbedtls_md_type_t md_alg,
 
     /* Are we signing raw data? */
     if (md_alg == MBEDTLS_MD_NONE) {
-        memcpy(p, hash, hashlen);
+        if (hashlen != 0) {
+            memcpy(p, hash, hashlen);
+        }
         return 0;
     }
 
