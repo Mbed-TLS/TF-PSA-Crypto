@@ -33,11 +33,6 @@ class CoverageTask(outcome_analysis.CoverageTask):
         'test_suite_psa_crypto': [
             'PSA generate key custom: RSA, e=3 with driver and no fallback (not yet supported)',
         ],
-        'test_suite_psa_crypto_driver_wrappers': [
-            re.compile('PSA decrypt transparent driver: .*'),
-            re.compile('PSA encrypt transparent driver: .*'),
-            re.compile('PSA encrypt-decrypt transparent driver: .*'),
-        ],
     }
 
     # Tests that are not covered for a tracked reason, and that
