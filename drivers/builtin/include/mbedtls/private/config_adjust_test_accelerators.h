@@ -4,23 +4,19 @@
  *
  * This is an internal header for test purposes only. Do not include it directly.
  *
- * The test_psa_crypto_drivers all.sh component uses this header to enable
- * wrapper test cases that explicitly depend on MBEDTLS_PSA_ACCEL_* macros,
- * including EC key generation, MAC and hash driver tests. It also enables
- * PSA dispatch paths exercised by test_suite_block_cipher and test_suite_md.
- * Restricting the component to test_suite_psa_crypto_driver_wrappers would
- * therefore not by itself make this header unnecessary.
+ * The test_psa_crypto_drivers all.sh component tests dispatch to transparent
+ * drivers and fallback to built-in implementations, both through the PSA
+ * API and through the block cipher and MD modules.
  *
- * This header is used as part of a build containing all the built-in drivers
+ * This header supports a library build containing all the built-in drivers
  * and all the transparent test drivers as wrappers around the built-in
- * drivers. All the built-in drivers and the transparent test drivers are
- * included in the build by starting from a full configuration (config.py full)
- * and defining PSA_CRYPTO_DRIVER_TEST when building
- * (make CFLAGS="-DPSA_CRYPTO_DRIVER_TEST ...").
+ * drivers. The component starts from a full configuration (config.py full)
+ * and builds with PSA_CRYPTO_DRIVER_TEST to enable the test drivers and
+ * MBEDTLS_CONFIG_ADJUST_TEST_ACCELERATORS to include this header. //no-check-names
  *
- * Declare the transparent test drivers as accelerators after enabling the
- * built-in drivers in crypto_adjust_config_enable_builtins.h. This preserves
- * the built-in implementations for fallback while allowing subsequent
+ * This header is included after enabling the built-in drivers in
+ * crypto_adjust_config_enable_builtins.h. This preserves the built-in
+ * implementations for fallback while allowing subsequent
  * configuration adjustments to enable PSA dispatch in the block cipher and
  * MD modules. Declaring the accelerators before enabling the built-ins would
  * disable those built-in implementations instead.
