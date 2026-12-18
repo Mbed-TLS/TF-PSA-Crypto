@@ -35,6 +35,32 @@
 #include <assert.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#if !defined(__cplusplus) && (!defined(__STDC_VERSION__) || __STDC_VERSION__ < 201112L)
+#include <string.h>
+#if defined(__GLIBC__)
+/* Work around a Glibc behavior that breaks pedantic C99 builds with Clang.
+ *
+ * Recent Glibc (seen with 2.43) defines the functions below as macros that
+ * use _Generic whenever C23 library features are enabled, and _GNU_SOURCE,
+ * which we define in tf_psa_crypto_platform_requirements.h, enables them
+ * even when compiling as C99. Clang then warns under -pedantic that _Generic
+ * is a C11 extension at each call, although the extension is in the system
+ * header and not in our code.
+ *
+ * We only need the plain functions, so remove the macros. The C standard
+ * allows this (C99 7.1.4), and including <string.h> again does not bring
+ * them back. If Glibc has such a macro for another function that we start
+ * calling, the build fails in the same way as without this workaround, and
+ * that function needs to be added to this list.
+ */
+#undef memchr
+#undef strchr
+#undef strpbrk
+#undef strrchr
+#undef strstr
+#endif /* __GLIBC__ */
+#endif /* C before C11 */
 #include <stddef.h>
 
 #if defined(__ARM_NEON)
