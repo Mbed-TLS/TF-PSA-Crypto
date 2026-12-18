@@ -52,6 +52,7 @@ FOLDERS_TO_CHECK = {
     'core/': 'core/',
     'dispatch/': 'dispatch/',
     'extras/': 'extras/',
+    'macros/': 'macros/',
     'platform/': 'platform/',
     'utilities/': 'utilities/',
 }
