@@ -1,0 +1,5 @@
+Bugfix
+   * Fix an infinite loop in mbedtls_rsa_gen_key(), and so in
+     psa_generate_key_custom() for RSA keys, when the requested public
+     exponent is even. Such exponents are now rejected with
+     MBEDTLS_ERR_RSA_BAD_INPUT_DATA (PSA_ERROR_INVALID_ARGUMENT).
