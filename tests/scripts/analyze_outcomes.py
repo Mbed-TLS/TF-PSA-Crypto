@@ -26,9 +26,7 @@ class CoverageTask(outcome_analysis.CoverageTask):
     IGNORED_TESTS: outcome_analysis.TestCaseSetDescription = {
         'test_suite_config.psa_boolean': [
             'Config: !MBEDTLS_PLATFORM_C',
-            'Config: !MBEDTLS_PSA_CRYPTO_C',
             'Config: MBEDTLS_DEPRECATED_WARNING',
-            'Config: MBEDTLS_PSA_CRYPTO_CLIENT',
         ],
         'test_suite_psa_crypto': [
             'PSA generate key custom: RSA, e=3 with driver and no fallback (not yet supported)',
