@@ -71,6 +71,11 @@ class CoverageTask(outcome_analysis.CoverageTask):
             # We don't test with HMAC disabled.
             # https://github.com/Mbed-TLS/mbedtls/issues/9591
             'Config: !PSA_WANT_KEY_TYPE_HMAC',
+            # More granularity of key pair type enablement macros
+            # than we care to test.
+            # https://github.com/Mbed-TLS/mbedtls/issues/9590
+            'Config: !PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_EXPORT',
+            'Config: !PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_IMPORT',
             # The PASSWORD key type is always enabled.
             'Config: !PSA_WANT_KEY_TYPE_PASSWORD',
             # The PASSWORD_HASH key type is always enabled.
@@ -175,22 +180,6 @@ class CoverageTask(outcome_analysis.CoverageTask):
             # We don't test this unusual, but sensible configuration.
             # https://github.com/Mbed-TLS/mbedtls/issues/9592
             'PSA sign DETERMINISTIC_ECDSA(SHA_256): !ECDSA but DETERMINISTIC_ECDSA with ECC_KEY_PAIR(SECP_R1)', #pylint: disable=line-too-long
-        ],
-        'test_suite_psa_crypto_metadata.experimental': [
-            # Requires ML-DSA key-pair support.
-            'Key type: ML-DSA key pair',
-        ],
-        'test_suite_dispatch_transparent.dilithium_py': [
-            # Requires ML-DSA key-pair support.
-            re.compile(r'MLDSA-87 export public key .*'),
-            re.compile(r'MLDSA-87 sign deterministic .*'),
-            re.compile(r'MLDSA-87 sign_deterministic multipart .*'),
-        ],
-        'test_suite_psa_crypto_mldsa.dilithium_py': [
-            # Requires ML-DSA key-pair support.
-            re.compile(r'MLDSA-87 export public key .*'),
-            re.compile(r'MLDSA-87 sign deterministic .*'),
-            re.compile(r'MLDSA-87 sign_deterministic multipart .*'),
         ],
     }
 
