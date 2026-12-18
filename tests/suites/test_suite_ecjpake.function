@@ -160,6 +160,31 @@ exit:
 /* END_CASE */
 
 /* BEGIN_CASE depends_on:MBEDTLS_ECP_DP_SECP256R1_ENABLED:PSA_WANT_ALG_SHA_256 */
+void ecjpake_free_resets_fields()
+{
+    mbedtls_ecjpake_context ctx;
+    const unsigned char pw[] = { 0x01, 0x02, 0x03 };
+    mbedtls_ecjpake_init(&ctx);
+
+    MD_PSA_INIT();
+
+    TEST_EQUAL(mbedtls_ecjpake_setup(&ctx, MBEDTLS_ECJPAKE_SERVER,
+                                     MBEDTLS_MD_SHA256, MBEDTLS_ECP_DP_SECP256R1,
+                                     pw, sizeof(pw)), 0);
+    TEST_EQUAL(mbedtls_ecjpake_set_point_format(&ctx,
+                                                MBEDTLS_ECP_PF_COMPRESSED), 0);
+
+    mbedtls_ecjpake_free(&ctx);
+    /* No getter for this field, so read it directly. */
+    TEST_EQUAL(ctx.point_format, MBEDTLS_ECP_PF_UNCOMPRESSED);
+
+exit:
+    mbedtls_ecjpake_free(&ctx);
+    MD_PSA_DONE();
+}
+/* END_CASE */
+
+/* BEGIN_CASE depends_on:MBEDTLS_ECP_DP_SECP256R1_ENABLED:PSA_WANT_ALG_SHA_256 */
 void read_round_one(int role, data_t *msg, int ref_ret)
 {
     mbedtls_ecjpake_context ctx;
