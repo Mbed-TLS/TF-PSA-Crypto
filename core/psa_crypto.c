@@ -5986,15 +5986,6 @@ static psa_status_t psa_key_derivation_tls12_prf_generate_next_block(
     size_t hmac_output_length;
     psa_status_t status, cleanup_status;
 
-    /* We can't be wanting more output after block 0xff, otherwise
-     * the capacity check in psa_key_derivation_output_bytes() would have
-     * prevented this call. It could happen only if the operation
-     * object was corrupted or if this function is called directly
-     * inside the library. */
-    if (tls12_prf->block_number == 0xff) {
-        return PSA_ERROR_CORRUPTION_DETECTED;
-    }
-
     /* We need a new block */
     ++tls12_prf->block_number;
     tls12_prf->left_in_block = hash_length;
