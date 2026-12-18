@@ -1,0 +1,5 @@
+Bugfix
+   * Fix undefined behavior (memcpy() from a null pointer) in
+     psa_sign_hash_start() and psa_verify_hash_start() with
+     PSA_ALG_ECDSA_ANY, and in PSA_ALG_RSA_PKCS1V15_SIGN_RAW signature and
+     verification, when the hash is empty. Fixes #1017.
