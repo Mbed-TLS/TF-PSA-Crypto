@@ -2262,7 +2262,7 @@ int mbedtls_mpi_gen_prime(mbedtls_mpi *X, size_t nbits, int flags,
 #define CEIL_MAXUINT_DIV_SQRT2 0xb504f334U
 #endif
     int ret = MBEDTLS_ERR_MPI_NOT_ACCEPTABLE;
-    size_t k, n;
+    size_t k, n, attempts;
     int rounds;
     mbedtls_mpi_uint r;
     mbedtls_mpi Y;
@@ -2293,7 +2293,14 @@ int mbedtls_mpi_gen_prime(mbedtls_mpi *X, size_t nbits, int flags,
                   (nbits >=  250) ? 28 : (nbits >=   150) ? 40 : 51);
     }
 
-    while (1) {
+    /*
+     * About 29% of the candidates pass the size check below, and each of
+     * those is prime with probability about 2 / (nbits * ln(2)). So with a
+     * working RNG, 100 * nbits candidates all fail with probability about
+     * 2^-122 (below 2^-90 for any nbits), less than the error rate of the
+     * primality test. Stop there rather than loop forever on a broken RNG.
+     */
+    for (attempts = 0; attempts < 100 * nbits; attempts++) {
         MBEDTLS_MPI_CHK(mbedtls_mpi_fill_random(X, n * ciL, f_rng, p_rng));
         /* make sure generated number is at least (nbits-1)+0.5 bits (FIPS 186-4 §B.3.3 steps 4.4, 5.5) */
         if (X->p[n-1] < CEIL_MAXUINT_DIV_SQRT2) {
@@ -2360,6 +2367,8 @@ int mbedtls_mpi_gen_prime(mbedtls_mpi *X, size_t nbits, int flags,
             }
         }
     }
+
+    ret = MBEDTLS_ERR_MPI_NOT_ACCEPTABLE;
 
 cleanup:
 

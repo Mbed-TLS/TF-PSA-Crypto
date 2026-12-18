@@ -1070,6 +1070,8 @@ typedef enum {
  * \return         #MBEDTLS_ERR_MPI_ALLOC_FAILED if a memory allocation failed.
  * \return         #MBEDTLS_ERR_MPI_BAD_INPUT_DATA if `nbits` is not between
  *                 \c 3 and #MBEDTLS_MPI_MAX_BITS.
+ * \return         #MBEDTLS_ERR_MPI_NOT_ACCEPTABLE if no prime was found,
+ *                 which only happens if \p f_rng is broken.
  */
 int mbedtls_mpi_gen_prime(mbedtls_mpi *X, size_t nbits, int flags,
                           int (*f_rng)(void *, unsigned char *, size_t),
