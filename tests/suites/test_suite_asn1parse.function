@@ -16,6 +16,18 @@
  * should not be checked. */
 #define UNPREDICTABLE_RESULT 0x5552
 
+/* Parsing functions that read a single ASN.1 element and that guarantee
+ * to leave *p unchanged when the element does not have the expected tag. */
+typedef enum {
+    SINGLE_ELEMENT_GET_TAG,
+    SINGLE_ELEMENT_GET_BOOL,
+    SINGLE_ELEMENT_GET_INT,
+    SINGLE_ELEMENT_GET_ENUM,
+    SINGLE_ELEMENT_GET_INTEGER,
+    SINGLE_ELEMENT_GET_BITSTRING,
+    SINGLE_ELEMENT_GET_BITSTRING_NULL,
+} single_element_function_t;
+
 static int nested_parse(unsigned char **const p,
                         const unsigned char *const end)
 {
@@ -729,6 +741,69 @@ void get_alg(const data_t *input,
     } else {
         TEST_ASSERT(ret != 0);
     }
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void single_element_p_unchanged(int function, int tag,
+                                const data_t *input, int expected_result)
+{
+    unsigned char *buf = NULL;
+    unsigned char *p;
+    unsigned char *start;
+    unsigned char *end;
+    size_t len = 0;
+    int val = 0;
+    unsigned char *head = NULL;
+    mbedtls_asn1_bitstring bs = { 0, 0, NULL };
+    int ret = MBEDTLS_ERR_ERROR_CORRUPTION_DETECTED;
+
+    /* Copy the input into a buffer of exactly the input size, so that
+     * memory sanitizers catch any read past the end. For an empty input,
+     * point at the end of a 1-byte buffer. */
+    if (input->len == 0) {
+        TEST_CALLOC(buf, 1);
+        start = buf + 1;
+        end = start;
+    } else {
+        TEST_CALLOC(buf, input->len);
+        memcpy(buf, input->x, input->len);
+        start = buf;
+        end = buf + input->len;
+    }
+    p = start;
+
+    switch (function) {
+        case SINGLE_ELEMENT_GET_TAG:
+            ret = mbedtls_asn1_get_tag(&p, end, &len, tag);
+            break;
+        case SINGLE_ELEMENT_GET_BOOL:
+            ret = mbedtls_asn1_get_bool(&p, end, &val);
+            break;
+        case SINGLE_ELEMENT_GET_INT:
+            ret = mbedtls_asn1_get_int(&p, end, &val);
+            break;
+        case SINGLE_ELEMENT_GET_ENUM:
+            ret = mbedtls_asn1_get_enum(&p, end, &val);
+            break;
+        case SINGLE_ELEMENT_GET_INTEGER:
+            ret = mbedtls_asn1_get_integer(&p, end, &head, &len);
+            break;
+        case SINGLE_ELEMENT_GET_BITSTRING:
+            ret = mbedtls_asn1_get_bitstring(&p, end, &bs);
+            break;
+        case SINGLE_ELEMENT_GET_BITSTRING_NULL:
+            ret = mbedtls_asn1_get_bitstring_null(&p, end, &len);
+            break;
+        default:
+            TEST_FAIL("Unknown function");
+    }
+
+    TEST_EQUAL(ret, expected_result);
+    TEST_ASSERT(p == start);
+
+exit:
+    mbedtls_free(buf);
 }
 /* END_CASE */
 

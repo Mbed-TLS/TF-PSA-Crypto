@@ -225,7 +225,11 @@ int mbedtls_asn1_get_len(unsigned char **p,
  * \param p     On entry, \c *p points to the start of the ASN.1 element.
  *              On successful completion, \c *p points to the first byte
  *              after the length, i.e. the first byte of the content.
- *              On error, the value of \c *p is unspecified.
+ *              On error, the value of \c *p is unspecified, except
+ *              that \c *p is unchanged if this function returns
+ *              #MBEDTLS_ERR_ASN1_UNEXPECTED_TAG, or if it returns
+ *              #MBEDTLS_ERR_ASN1_OUT_OF_DATA because \c *p was equal
+ *              to \p end on entry.
  * \param end   End of data.
  * \param len   On successful completion, \c *len contains the length
  *              read from the ASN.1 input.
@@ -251,7 +255,11 @@ int mbedtls_asn1_get_tag(unsigned char **p,
  * \param p     On entry, \c *p points to the start of the ASN.1 element.
  *              On successful completion, \c *p points to the first byte
  *              beyond the ASN.1 element.
- *              On error, the value of \c *p is unspecified.
+ *              On error, the value of \c *p is unspecified, except
+ *              that \c *p is unchanged if this function returns
+ *              #MBEDTLS_ERR_ASN1_UNEXPECTED_TAG, or if it returns
+ *              #MBEDTLS_ERR_ASN1_OUT_OF_DATA because \c *p was equal
+ *              to \p end on entry.
  * \param end   End of data.
  * \param val   On success, the parsed value (\c 0 or \c 1).
  *
@@ -270,7 +278,11 @@ int mbedtls_asn1_get_bool(unsigned char **p,
  * \param p     On entry, \c *p points to the start of the ASN.1 element.
  *              On successful completion, \c *p points to the first byte
  *              beyond the ASN.1 element.
- *              On error, the value of \c *p is unspecified.
+ *              On error, the value of \c *p is unspecified, except
+ *              that \c *p is unchanged if this function returns
+ *              #MBEDTLS_ERR_ASN1_UNEXPECTED_TAG, or if it returns
+ *              #MBEDTLS_ERR_ASN1_OUT_OF_DATA because \c *p was equal
+ *              to \p end on entry.
  * \param end   End of data.
  * \param val   On success, the parsed value.
  *
@@ -315,7 +327,11 @@ int mbedtls_asn1_get_integer(unsigned char **p, const unsigned char *end,
  * \param p     On entry, \c *p points to the start of the ASN.1 element.
  *              On successful completion, \c *p points to the first byte
  *              beyond the ASN.1 element.
- *              On error, the value of \c *p is unspecified.
+ *              On error, the value of \c *p is unspecified, except
+ *              that \c *p is unchanged if this function returns
+ *              #MBEDTLS_ERR_ASN1_UNEXPECTED_TAG, or if it returns
+ *              #MBEDTLS_ERR_ASN1_OUT_OF_DATA because \c *p was equal
+ *              to \p end on entry.
  * \param end   End of data.
  * \param val   On success, the parsed value.
  *
@@ -335,7 +351,11 @@ int mbedtls_asn1_get_enum(unsigned char **p,
  *
  * \param p     On entry, \c *p points to the start of the ASN.1 element.
  *              On successful completion, \c *p is equal to \p end.
- *              On error, the value of \c *p is unspecified.
+ *              On error, the value of \c *p is unspecified, except
+ *              that \c *p is unchanged if this function returns
+ *              #MBEDTLS_ERR_ASN1_UNEXPECTED_TAG, or if it returns
+ *              #MBEDTLS_ERR_ASN1_OUT_OF_DATA because \c *p was equal
+ *              to \p end on entry.
  * \param end   End of data.
  * \param bs    On success, ::mbedtls_asn1_bitstring information about
  *              the parsed value.
@@ -357,7 +377,11 @@ int mbedtls_asn1_get_bitstring(unsigned char **p, const unsigned char *end,
  * \param p     On entry, \c *p points to the start of the ASN.1 element.
  *              On successful completion, \c *p points to the first byte
  *              of the content of the BIT STRING.
- *              On error, the value of \c *p is unspecified.
+ *              On error, the value of \c *p is unspecified, except
+ *              that \c *p is unchanged if this function returns
+ *              #MBEDTLS_ERR_ASN1_UNEXPECTED_TAG, or if it returns
+ *              #MBEDTLS_ERR_ASN1_OUT_OF_DATA because \c *p was equal
+ *              to \p end on entry.
  * \param end   End of data.
  * \param len   On success, \c *len is the length of the content in bytes.
  *
