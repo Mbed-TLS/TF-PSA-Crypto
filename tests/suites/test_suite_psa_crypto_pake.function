@@ -869,6 +869,8 @@ void ecjpake_rounds(int alg_arg, int primitive_arg,
     psa_algorithm_t derive_alg = derive_alg_arg;
     mbedtls_svc_key_id_t key = MBEDTLS_SVC_KEY_ID_INIT;
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    psa_key_attributes_t attributes_shared = PSA_KEY_ATTRIBUTES_INIT;
+    psa_key_attributes_t attributes_invalid = PSA_KEY_ATTRIBUTES_INIT;
     psa_key_derivation_operation_t server_derive =
         PSA_KEY_DERIVATION_OPERATION_INIT;
     psa_key_derivation_operation_t client_derive =
@@ -883,6 +885,11 @@ void ecjpake_rounds(int alg_arg, int primitive_arg,
     psa_set_key_type(&attributes, PSA_KEY_TYPE_PASSWORD);
     PSA_ASSERT(psa_import_key(&attributes, pw_data->x, pw_data->len,
                               &key));
+
+    /* The shared key may only be of type DERIVE or HMAC. */
+    psa_set_key_usage_flags(&attributes_shared, PSA_KEY_USAGE_SIGN_HASH);
+    psa_set_key_algorithm(&attributes_shared, PSA_ALG_HMAC(PSA_ALG_SHA_256));
+    psa_set_key_type(&attributes_shared, PSA_KEY_TYPE_HMAC);
 
     psa_pake_cs_set_algorithm(&cipher_suite, alg);
     psa_pake_cs_set_primitive(&cipher_suite, primitive_arg);
@@ -939,10 +946,18 @@ void ecjpake_rounds(int alg_arg, int primitive_arg,
                      client_input_first, PAKE_ROUND_TWO,
                      ERR_NONE, PSA_SUCCESS);
 
-    PSA_ASSERT(psa_pake_get_shared_key(&server, &attributes, &shared_key_id));
+    PSA_ASSERT(psa_pake_get_shared_key(&server, &attributes_shared,
+                                       &shared_key_id));
     psa_destroy_key(shared_key_id);
 
-    PSA_ASSERT(psa_pake_get_shared_key(&client, &attributes, &shared_key_id));
+    /* A key type other than DERIVE or HMAC is rejected; the rejection
+     * aborts the operation. */
+    psa_set_key_usage_flags(&attributes_invalid, PSA_KEY_USAGE_DERIVE);
+    psa_set_key_type(&attributes_invalid, PSA_KEY_TYPE_RAW_DATA);
+    TEST_EQUAL(psa_pake_get_shared_key(&client, &attributes_invalid,
+                                       &shared_key_id),
+               PSA_ERROR_INVALID_ARGUMENT);
+    psa_destroy_key(shared_key_id);
 
 exit:
     psa_key_derivation_abort(&server_derive);

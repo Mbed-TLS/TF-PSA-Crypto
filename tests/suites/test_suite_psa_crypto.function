@@ -11572,6 +11572,8 @@ void ecjpake_rounds(int alg_arg, int primitive_arg,
     psa_algorithm_t derive_alg = derive_alg_arg;
     mbedtls_svc_key_id_t key = MBEDTLS_SVC_KEY_ID_INIT;
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    psa_key_attributes_t attributes_shared = PSA_KEY_ATTRIBUTES_INIT;
+    psa_key_attributes_t attributes_invalid = PSA_KEY_ATTRIBUTES_INIT;
     psa_key_derivation_operation_t server_derive =
         psa_key_derivation_operation_init_short();
     psa_key_derivation_operation_t client_derive =
@@ -11586,6 +11588,11 @@ void ecjpake_rounds(int alg_arg, int primitive_arg,
     psa_set_key_type(&attributes, PSA_KEY_TYPE_PASSWORD);
     PSA_ASSERT(psa_import_key(&attributes, pw_data->x, pw_data->len,
                               &key));
+
+    /* The shared key may only be of type DERIVE or HMAC. */
+    psa_set_key_usage_flags(&attributes_shared, PSA_KEY_USAGE_DERIVE);
+    psa_set_key_algorithm(&attributes_shared, PSA_ALG_HKDF(PSA_ALG_SHA_256));
+    psa_set_key_type(&attributes_shared, PSA_KEY_TYPE_DERIVE);
 
     psa_pake_cs_set_algorithm(&cipher_suite, alg);
     psa_pake_cs_set_primitive(&cipher_suite, primitive_arg);
@@ -11634,10 +11641,16 @@ void ecjpake_rounds(int alg_arg, int primitive_arg,
     ecjpake_do_round(alg, primitive_arg, &server, &client,
                      client_input_first, 2, 0);
 
-    PSA_ASSERT(psa_pake_get_shared_key(&server, &attributes, &key_id));
+    PSA_ASSERT(psa_pake_get_shared_key(&server, &attributes_shared, &key_id));
     psa_destroy_key(key_id);
 
-    PSA_ASSERT(psa_pake_get_shared_key(&client, &attributes, &key_id));
+    /* A key type other than DERIVE or HMAC is rejected; the rejection
+     * aborts the operation. */
+    psa_set_key_usage_flags(&attributes_invalid, PSA_KEY_USAGE_DERIVE);
+    psa_set_key_type(&attributes_invalid, PSA_KEY_TYPE_AES);
+    TEST_EQUAL(psa_pake_get_shared_key(&client, &attributes_invalid, &key_id),
+               PSA_ERROR_INVALID_ARGUMENT);
+    psa_destroy_key(key_id);
 
 exit:
     psa_key_derivation_abort(&server_derive);
