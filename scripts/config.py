@@ -130,6 +130,35 @@ def full_adapter(name, value, active):
         return active
     return include_in_full(name)
 
+DEPRECATED = frozenset([
+    *PSA_DEPRECATED_FEATURE,
+])
+
+def no_deprecated_adapter(adapter):
+    """Modify an adapter to disable deprecated symbols.
+
+    Also enable MBEDTLS_DEPRECATED_REMOVED to hide deprecated APIs.
+    """
+    def continuation(name, value, active):
+        if name == 'MBEDTLS_DEPRECATED_REMOVED':
+            return True
+        if name in DEPRECATED:
+            return False
+        if adapter is None:
+            return active
+        return adapter(name, value, active)
+    return continuation
+
+def no_platform_adapter(adapter):
+    """Modify an adapter to disable platform symbols except MBEDTLS_PLATFORM_C."""
+    def continuation(name, value, active):
+        if name.startswith('MBEDTLS_PLATFORM_') and name != 'MBEDTLS_PLATFORM_C':
+            return False
+        if adapter is None:
+            return active
+        return adapter(name, value, active)
+    return continuation
+
 # The baremetal configuration excludes options that require a library or
 # operating system feature that is typically not present on bare metal
 # systems. Features that are excluded from "full" won't be in "baremetal"
@@ -266,6 +295,16 @@ class TFPSACryptoConfigTool(config_common.ConfigTool):
             """Uncomment most features.
             Exclude alternative implementations and platform support options, as well as
             some options that are awkward to test.
+            """)
+        self.add_adapter(
+            'full_no_deprecated', no_deprecated_adapter(full_adapter),
+            """Uncomment most non-deprecated features.
+            Like "full", but without deprecated features.
+            """)
+        self.add_adapter(
+            'full_no_platform', no_platform_adapter(full_adapter),
+            """Uncomment most non-platform features.
+            Like "full", but without platform features.
             """)
         self.add_adapter(
             'realfull', realfull_adapter,

@@ -112,6 +112,34 @@ component_tf_psa_crypto_test_full_clang () {
     make test
 }
 
+component_test_full_no_deprecated () {
+    msg "build: full_no_deprecated config"
+    scripts/config.py full_no_deprecated
+
+    cmake -S "$TF_PSA_CRYPTO_ROOT_DIR" -B "$OUT_OF_SOURCE_DIR" \
+        -DCMAKE_C_FLAGS='-O'
+    cmake --build "$OUT_OF_SOURCE_DIR"
+
+    msg "test: full_no_deprecated config"
+    cmake -E chdir "$OUT_OF_SOURCE_DIR" ctest --output-on-failure
+}
+
+component_test_full_no_deprecated_deprecated_warning () {
+    # Test that "full_no_deprecated" builds without using deprecated APIs.
+    # Keep deprecated APIs visible and enable deprecation warnings (made
+    # fatal) so that any use is detected.
+    msg "build: full_no_deprecated config, MBEDTLS_DEPRECATED_WARNING"
+    scripts/config.py full_no_deprecated
+    scripts/config.py unset MBEDTLS_DEPRECATED_REMOVED
+    scripts/config.py set MBEDTLS_DEPRECATED_WARNING
+
+    cmake -S "$TF_PSA_CRYPTO_ROOT_DIR" -B "$OUT_OF_SOURCE_DIR" -DCMAKE_C_FLAGS='-O'
+    cmake --build "$OUT_OF_SOURCE_DIR"
+
+    msg "test: full_no_deprecated config, MBEDTLS_DEPRECATED_WARNING"
+    cmake -E chdir "$OUT_OF_SOURCE_DIR" ctest --output-on-failure
+}
+
 component_tf_psa_crypto_test_default_no_deprecated () {
     # Test that removing the deprecated features from the default
     # configuration leaves something consistent.
@@ -181,6 +209,39 @@ component_tf_psa_crypto_test_memory_buffer_allocator () {
 
     msg "test: MBEDTLS_MEMORY_BUFFER_ALLOC_C"
     make test
+}
+
+component_test_no_platform () {
+    # Full configuration build, without platform support and file IO.
+    # This should catch missing mbedtls_printf definitions, and by disabling file
+    # IO, it should catch missing '#include <stdio.h>'
+    msg "build: full config except platform/fsio, gcc, C99"
+    scripts/config.py full_no_platform
+    scripts/config.py unset MBEDTLS_PLATFORM_C
+    scripts/config.py unset MBEDTLS_FS_IO
+    scripts/config.py unset MBEDTLS_PSA_CRYPTO_STORAGE_C
+    scripts/config.py unset MBEDTLS_PSA_ITS_FILE_C
+    scripts/config.py unset MBEDTLS_ENTROPY_NV_SEED
+    # Use the test alternative implementation of mbedtls_platform_get_entropy()
+    # which is provided in "framework/tests/src/fake_external_rng_for_test.c"
+    # since the default one is excluded in this scenario.
+    scripts/config.py unset MBEDTLS_PSA_BUILTIN_GET_ENTROPY
+    scripts/config.py set MBEDTLS_PSA_DRIVER_GET_ENTROPY
+
+    # First check that the library and programs compile with strict C99 flags.
+    # The test build below relaxes these flags and rebuilds the library.
+    # Note, _DEFAULT_SOURCE needs to be defined for platforms using glibc version >2.19,
+    # to re-enable platform integration features otherwise disabled in C99 builds
+    cmake -S "$TF_PSA_CRYPTO_ROOT_DIR" -B "$OUT_OF_SOURCE_DIR" -DCMAKE_C_COMPILER=gcc \
+        -DCMAKE_C_FLAGS='-std=c99 -pedantic -Os -D_DEFAULT_SOURCE' \
+        -DENABLE_TESTING=OFF
+    cmake --build "$OUT_OF_SOURCE_DIR"
+
+    msg "test: full config except platform/fsio"
+    cmake -S "$TF_PSA_CRYPTO_ROOT_DIR" -B "$OUT_OF_SOURCE_DIR" -DCMAKE_C_FLAGS='-Os' \
+        -DENABLE_TESTING=ON
+    cmake --build "$OUT_OF_SOURCE_DIR"
+    cmake -E chdir "$OUT_OF_SOURCE_DIR" ctest --output-on-failure
 }
 
 support_test_chacha20_neon_variations () {
