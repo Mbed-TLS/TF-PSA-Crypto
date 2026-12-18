@@ -773,7 +773,9 @@ int mbedtls_aes_setkey_dec(mbedtls_aes_context *ctx, const unsigned char *key,
     const unsigned char *SK_address =
         (const unsigned char *) (cty.buf + cty.rk_offset + cty.nr * 4);
     mbedtls_aes_key_block_speculation_of_no_hardware(&SK_address);
-    const uint32_t *SK = (const uint32_t *) SK_address;
+    /* Double casting is required to prevent compilation warning on Clang-based
+     * compilers when "-Wcast-align" is used. */
+    const uint32_t *SK = (const uint32_t *) (const void *) SK_address;
 
     *RK++ = *SK++;
     *RK++ = *SK++;
