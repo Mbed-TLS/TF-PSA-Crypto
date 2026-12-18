@@ -776,6 +776,11 @@ component_test_crypto_with_static_key_slots() {
     # Unset MLDSA as it exceeds the intentionally small memory
     # allowance of the static key-slot buffer here.
     scripts/config.py unset PSA_WANT_KEY_TYPE_ML_DSA_PUBLIC_KEY
+    scripts/config.py unset PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_BASIC
+    scripts/config.py unset PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_EXPORT
+    scripts/config.py unset PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_IMPORT
+    scripts/config.py unset PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_GENERATE
+    scripts/config.py unset PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_DERIVE
     scripts/config.py unset PSA_WANT_ML_DSA_87
     scripts/config.py set MBEDTLS_PSA_STATIC_KEY_SLOTS
     # Intentionally set MBEDTLS_PSA_STATIC_KEY_SLOT_BUFFER_SIZE to a value that
@@ -1393,6 +1398,8 @@ component_test_tfm_config_no_p256m () {
 # This is an helper used by:
 # - component_test_psa_ecc_key_pair_no_derive
 # - component_test_psa_ecc_key_pair_no_generate
+# - component_test_psa_ml_dsa_key_pair_no_derive
+# - component_test_psa_ml_dsa_key_pair_no_generate
 # The goal is to test with all PSA_WANT_KEY_TYPE_xxx_KEY_PAIR_yyy symbols
 # enabled, but one. Input arguments are as follows:
 # - $1 is the configuration to start from
@@ -1913,6 +1920,14 @@ component_test_pqcp_buffer_alloc_pthread_hooks () {
 
     msg "test: TF_PSA_CRYPTO_PQCP_BUFFER_ALLOC, pthread+hooks"
     ctest
+}
+
+component_test_psa_ml_dsa_key_pair_no_derive () {
+    build_and_test_psa_want_key_pair_partial full "ML_DSA" "DERIVE"
+}
+
+component_test_psa_ml_dsa_key_pair_no_generate () {
+    build_and_test_psa_want_key_pair_partial full "ML_DSA" "GENERATE"
 }
 
 component_tests_pkcs5_with_limited_pbkdf2_iteration_count() {

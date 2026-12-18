@@ -338,17 +338,35 @@ static int psa_is_dh_key_size_valid(size_t bits)
           MBEDTLS_PSA_BUILTIN_KEY_TYPE_DH_PUBLIC_KEY ||
           PSA_WANT_KEY_TYPE_DH_KEY_PAIR_GENERATE */
 
+#if defined(PSA_WANT_KEY_TYPE_ML_DSA_PUBLIC_KEY)
 /* Check that the parameter set specified by *bits matches
- * the representation size of the ML-DSA public key.
- * Infer the parameter set from the representation size
- * if *bits is set to zero.
+ * the representation size of the ML-DSA public key or key pair.
+ *
+ * If it is a public key and *bits is set to zero,
+ * infer the parameter set from the representation size.
  *
  * Only ML-DSA-87 is supported.
  */
-#if defined(PSA_WANT_KEY_TYPE_ML_DSA_PUBLIC_KEY)
-static psa_status_t psa_validate_ml_dsa_public_key_bits(size_t data_length,
-                                                        size_t *bits)
+static psa_status_t psa_validate_ml_dsa_key_bits(psa_key_type_t type,
+                                                 size_t data_length,
+                                                 size_t *bits)
 {
+    if (PSA_KEY_TYPE_IS_KEY_PAIR(type)) {
+#if defined(PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_IMPORT)
+        if (data_length == PSA_KEY_EXPORT_ML_DSA_KEY_PAIR_SIZE) {
+            switch (*bits) {
+                case 0:
+                    return PSA_ERROR_INVALID_ARGUMENT;
+#if defined(PSA_WANT_ML_DSA_87)
+                case 87:
+                    return PSA_SUCCESS;
+#endif /* PSA_WANT_ML_DSA_87 */
+            }
+        }
+#endif /* PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_IMPORT */
+        return PSA_ERROR_NOT_SUPPORTED;
+    }
+
 #if defined(PSA_WANT_ML_DSA_87)
     if (data_length == PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(87)) {
         if (*bits == 0) {
@@ -749,7 +767,8 @@ psa_status_t psa_import_key_into_slot(
                 return PSA_ERROR_BUFFER_TOO_SMALL;
             }
 
-            status = psa_validate_ml_dsa_public_key_bits(data_length, bits);
+            status = psa_validate_ml_dsa_key_bits(type,
+                                                  data_length, bits);
             if (status != PSA_SUCCESS) {
                 return status;
             }
@@ -6629,7 +6648,7 @@ static psa_status_t psa_generate_derived_key_internal(
     psa_key_derivation_operation_t *operation)
 {
     uint8_t *data = NULL;
-    size_t bytes = PSA_BITS_TO_BYTES(bits);
+    size_t bytes = PSA_EXPORT_KEY_OUTPUT_SIZE(slot->attr.type, bits);
     size_t storage_size = bytes;
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
@@ -6657,10 +6676,24 @@ static psa_status_t psa_generate_derived_key_internal(
     } else
 #endif /* defined(PSA_WANT_KEY_TYPE_ECC_KEY_PAIR_DERIVE) ||
           defined(MBEDTLS_PSA_BUILTIN_KEY_TYPE_ECC_KEY_PAIR_DERIVE) */
-    if (key_type_is_raw_bytes(slot->attr.type)) {
-        if (bits % 8 != 0) {
-            return PSA_ERROR_INVALID_ARGUMENT;
+    {
+        if (key_type_is_raw_bytes(slot->attr.type)) {
+            if (bits % 8 != 0) {
+                return PSA_ERROR_INVALID_ARGUMENT;
+            }
+        } else
+
+#if defined(PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_DERIVE) && defined(PSA_WANT_ML_DSA_87)
+        if (PSA_KEY_TYPE_IS_ML_DSA(slot->attr.type)) {
+            if (bits != 87) {
+                return PSA_ERROR_NOT_SUPPORTED;
+            }
+        } else
+#endif /* defined(PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_DERIVE) && defined(PSA_WANT_ML_DSA_87) */
+        {
+            return PSA_ERROR_NOT_SUPPORTED;
         }
+
         data = mbedtls_calloc(1, bytes);
         if (data == NULL) {
             return PSA_ERROR_INSUFFICIENT_MEMORY;
@@ -6670,8 +6703,6 @@ static psa_status_t psa_generate_derived_key_internal(
         if (status != PSA_SUCCESS) {
             goto exit;
         }
-    } else {
-        return PSA_ERROR_NOT_SUPPORTED;
     }
 
     slot->attr.bits = (psa_key_bits_t) bits;
@@ -8421,6 +8452,14 @@ static psa_status_t psa_validate_key_type_and_size_for_key_generation(
         }
     } else
 #endif /* defined(PSA_WANT_KEY_TYPE_DH_KEY_PAIR_GENERATE) */
+
+#if defined(PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_GENERATE) && defined(PSA_WANT_ML_DSA_87)
+    if (PSA_KEY_TYPE_IS_ML_DSA(type) && PSA_KEY_TYPE_IS_KEY_PAIR(type)) {
+        if (bits != 87) {
+            return PSA_ERROR_NOT_SUPPORTED;
+        }
+    } else
+#endif /* defined(PSA_WANT_KEY_TYPE_ML_DSA_KEY_PAIR_GENERATE) */
     {
         return PSA_ERROR_NOT_SUPPORTED;
     }
