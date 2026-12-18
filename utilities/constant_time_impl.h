@@ -256,70 +256,62 @@ MBEDTLS_CT_INLINE mbedtls_ct_uint_t mbedtls_ct_if(mbedtls_ct_condition_t conditi
                                                   mbedtls_ct_uint_t if0)
 {
 #if defined(MBEDTLS_CT_AARCH64_ASM) && (defined(MBEDTLS_CT_SIZE_32) || defined(MBEDTLS_CT_SIZE_64))
-    asm volatile ("and %x[if1], %x[if1], %x[condition]            \n\t"
-                  "mvn %x[condition], %x[condition]               \n\t"
-                  "and %x[condition], %x[condition], %x[if0]      \n\t"
-                  "orr %x[condition], %x[if1], %x[condition]"
+    asm volatile ("eor %x[if1], %x[if1], %x[if0]                  \n\t"
+                  "and %x[if1], %x[if1], %x[condition]            \n\t"
+                  "eor %x[if1], %x[if1], %x[if0]"
                   :
-                  [condition] "+&r" (condition),
                   [if1] "+&r" (if1)
                   :
+                  [condition] "r" (condition),
                   [if0] "r" (if0)
                   :
                   );
-    return (mbedtls_ct_uint_t) condition;
+    return if1;
 #elif defined(MBEDTLS_CT_ARM_ASM) && defined(MBEDTLS_CT_SIZE_32)
     asm volatile (".syntax unified                                \n\t"
+                  "eors %[if1], %[if1], %[if0]                    \n\t"
                   "ands %[if1], %[if1], %[condition]              \n\t"
-                  "mvns %[condition], %[condition]                \n\t"
-                  "ands %[condition], %[condition], %[if0]        \n\t"
-                  "orrs %[condition], %[if1], %[condition]        \n\t"
+                  "eors %[if1], %[if1], %[if0]                    \n\t"
                   RESTORE_ASM_SYNTAX
                   :
-                  [condition] "+&l" (condition),
                   [if1] "+&l" (if1)
                   :
+                  [condition] "l" (condition),
                   [if0] "l" (if0)
                   :
                   "cc"
                   );
-    return (mbedtls_ct_uint_t) condition;
+    return if1;
 #elif defined(MBEDTLS_CT_X86_64_ASM) && (defined(MBEDTLS_CT_SIZE_32) || defined(MBEDTLS_CT_SIZE_64))
-    asm volatile ("and  %[condition], %[if1]                      \n\t"
-                  "not  %[condition]                              \n\t"
-                  "and  %[condition], %[if0]                      \n\t"
-                  "or   %[if1], %[if0]                            \n\t"
+    asm volatile ("xor  %[if0], %[if1]                            \n\t"
+                  "and  %[condition], %[if1]                      \n\t"
+                  "xor  %[if0], %[if1]                            \n\t"
                   :
-                  [condition] "+&D" (condition),
-                  [if1] "+&S" (if1),
-                  [if0] "+&a" (if0)
+                  [if1] "+&r" (if1)
                   :
+                  [condition] "r" (condition),
+                  [if0] "r" (if0)
                   :
                   );
-    return if0;
+    return if1;
 #elif defined(MBEDTLS_CT_X86_ASM) && defined(MBEDTLS_CT_SIZE_32)
-    asm volatile ("and %[condition], %[if1]                       \n\t"
-                  "not %[condition]                               \n\t"
-                  "and %[if0], %[condition]                       \n\t"
-                  "or %[condition], %[if1]                        \n\t"
+    asm volatile ("xor %[if0], %[if1]                             \n\t"
+                  "and %[condition], %[if1]                       \n\t"
+                  "xor %[if0], %[if1]                             \n\t"
                   :
-                  [condition] "+&c" (condition),
-                  [if1] "+&a" (if1)
+                  [if1] "+&r" (if1)
                   :
-                  [if0] "b" (if0)
+                  [condition] "r" (condition),
+                  [if0] "r" (if0)
                   :
                   );
     return if1;
 #elif defined(MBEDTLS_CT_XTENSA_ASM) && defined(MBEDTLS_CT_SIZE_32)
-    /* Xtensa has no and-not, so ~condition is built with movi -1 / xor. */
-    uint32_t n, t;
-    asm volatile ("movi  %[n], -1                                 \n\t"
-                  "xor   %[n], %[condition], %[n]                 \n\t"
-                  "and   %[t], %[condition], %[if1]               \n\t"
-                  "and   %[n], %[n], %[if0]                       \n\t"
-                  "or    %[t], %[t], %[n]                         \n\t"
+    uint32_t t;
+    asm volatile ("xor   %[t], %[if1], %[if0]                     \n\t"
+                  "and   %[t], %[t], %[condition]                 \n\t"
+                  "xor   %[t], %[t], %[if0]                       \n\t"
                   :
-                  [n] "=&a" (n),
                   [t] "=&a" (t)
                   :
                   [condition] "a" (condition),
@@ -416,18 +408,15 @@ MBEDTLS_CT_INLINE mbedtls_ct_condition_t mbedtls_ct_uint_lt(mbedtls_ct_uint_t x,
                   );
     return (mbedtls_ct_condition_t) x;
 #elif defined(MBEDTLS_CT_XTENSA_ASM) && defined(MBEDTLS_CT_SIZE_32)
-    uint32_t s, n, t;
-    asm volatile ("xor   %[s], %[x], %[y]                         \n\t"
-                  "sub   %[t], %[x], %[y]                         \n\t"
-                  "movi  %[n], -1                                 \n\t"
-                  "xor   %[n], %[s], %[n]                         \n\t"
-                  "and   %[t], %[t], %[n]                         \n\t"
-                  "and   %[s], %[s], %[y]                         \n\t"
-                  "or    %[t], %[t], %[s]                         \n\t"
+    uint32_t s, t;
+    asm volatile ("sub   %[t], %[x], %[y]                         \n\t"
+                  "xor   %[s], %[x], %[t]                         \n\t"
+                  "and   %[t], %[x], %[s]                         \n\t"
+                  "and   %[s], %[y], %[s]                         \n\t"
+                  "sub   %[t], %[t], %[s]                         \n\t"
                   "srai  %[t], %[t], 31                           \n\t"
                   :
                   [s] "=&a" (s),
-                  [n] "=&a" (n),
                   [t] "=&a" (t)
                   :
                   [x] "a" (x),
