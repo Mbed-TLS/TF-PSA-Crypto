@@ -766,9 +766,8 @@ int main(int argc, char *argv[])
             TIME_AND_TSC(title,
                          mbedtls_aes_crypt_xts(&ctx, MBEDTLS_AES_ENCRYPT, BUFSIZE,
                                                tmp, buf, buf));
-
-            mbedtls_aes_xts_free(&ctx);
         }
+        mbedtls_aes_xts_free(&ctx);
     }
 #endif
 #if defined(MBEDTLS_GCM_C)
@@ -787,9 +786,8 @@ int main(int argc, char *argv[])
             TIME_AND_TSC(title,
                          mbedtls_gcm_crypt_and_tag(&gcm, MBEDTLS_GCM_ENCRYPT, BUFSIZE, tmp,
                                                    12, NULL, 0, buf, buf, 16, tmp));
-
-            mbedtls_gcm_free(&gcm);
         }
+        mbedtls_gcm_free(&gcm);
     }
 #endif
 #if defined(MBEDTLS_CCM_C)
@@ -808,9 +806,8 @@ int main(int argc, char *argv[])
             TIME_AND_TSC(title,
                          mbedtls_ccm_encrypt_and_tag(&ccm, BUFSIZE, tmp,
                                                      12, NULL, 0, buf, buf, tmp, 16));
-
-            mbedtls_ccm_free(&ccm);
         }
+        mbedtls_ccm_free(&ccm);
     }
 #endif
 #if defined(MBEDTLS_CHACHAPOLY_C)
