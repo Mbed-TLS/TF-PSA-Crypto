@@ -47,6 +47,27 @@
 #define MLD_CONFIG_MULTILEVEL_WITH_SHARED
 #define MLD_CONFIG_MONOBUILD_KEEP_SHARED_HEADERS
 
+/* Since 1bea5711254d78a26602a1c7051a2fc3faf92751, mldsa-native
+ * always defines mld_polyw1_pack_88() and mld_polyw1_unpack_88()
+ * when `MLD_CONFIG_MULTILEVEL_WITH_SHARED` is enabled, even though
+ * these functions are only used for ML-DSA-44. Allow these functions
+ * to be unused. They're static, so the compiler should optimize them
+ * out.
+ *
+ * We could instead do a single-level build when only one parameter set
+ * is enabled. But that would mean different linkable symbol names depending
+ * on the set of parameter sets. And it wouldn't help for builds with
+ * 56 and 87 but not 44.
+ */
+#if defined(__GNUC__)
+#  pragma GCC diagnostic push
+#  pragma GCC diagnostic ignored "-Wunused-function"
+#endif
+#if defined(_MSC_VER)
+#  pragma warning(push)
+#  pragma warning(disable: 4505)
+#endif
+
 /* Include the definitions of mldsa-native functions, one parameter set
  * (44, 65 or 87) at a time. The function names have the prefix
  * MLD_CONFIG_NAMESPACE_PREFIX defined in pqcp-config.h, followed by
@@ -61,6 +82,13 @@
 /* Don't include the shared code in subsequent inclusions of mldsa_native.c */
 #  undef MLD_CONFIG_MULTILEVEL_WITH_SHARED
 #  define MLD_CONFIG_MULTILEVEL_NO_SHARED
+#endif
+
+#if defined(__GNUC__)
+#  pragma GCC diagnostic pop
+#endif
+#if defined(_MSC_VER)
+#  pragma warning(pop)
 #endif
 
 #if defined(TF_PSA_CRYPTO_PQCP_OWN_SHAKE)
@@ -120,5 +148,13 @@ void tf_psa_crypto_pqcp_shake256_release(tf_psa_crypto_mldsa_shake256_t *state)
     tf_psa_crypto_pqcp_mldsa_shake256_release((mld_shake256ctx *) &state->bytes);
 }
 #endif /*TF_PSA_CRYPTO_PQCP_OWN_SHAKE  */
+
+/* In older GCC, unused-function warnings are emitted based on the setting
+ * of -Wunused-function at the end of the translation unit. In newer
+ * versions and in Clang, they are based on the setting at the function
+ * definition. */
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC_MAJOR__ < 6
+#  pragma GCC diagnostic ignored "-Wunused-function"
+#endif
 
 #endif /* TF_PSA_CRYPTO_PQCP_MLDSA_ENABLED */
