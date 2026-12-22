@@ -63,4 +63,62 @@
 #  define MLD_CONFIG_MULTILEVEL_NO_SHARED
 #endif
 
+#if defined(TF_PSA_CRYPTO_PQCP_OWN_SHAKE)
+/* To implement multipart sign/verify (and later randomized signature),
+ * our MLDSA driver needs SHAKE256. When mldsa-native uses its own SHAKE
+ * (a.k.a. fips202) implementation, use the same implementation in our
+ * driver. This way we don't need MLDSA to require a PSA SHAKE256 even
+ * when it provides its own. */
+
+/* The mldsa-native header defines the SHAKE context types, declares
+ * the functions that work on that type, and declares macros mld_xxx.
+ *
+ * We need to expose the context type in our public headers since it
+ * appears in multipart operation structure, but we don't want to
+ * expose the function declarations. (Maybe we will in the future, but
+ * at the time of writing, it would be a hassle because fips202.h
+ * references many headers of mldsa-native that we don't want to
+ * install.)
+ *
+ * Therefore we define a public type which has (at least) the same size
+ * and alignment requirements as context type from mldsa-native, but
+ * is a distinct type according to the C language. We call the
+ * mldsa-native SHAKE functions through a wrapper that puns the
+ * pointer type. We pun via a union to a byte array to make the compiler
+ * understand that this must be aliasing of memory.
+ *
+ * Thus we export trivial wrappers around the static functions.
+ * The wrappers just do type punning on the context pointer.
+ */
+
+void tf_psa_crypto_pqcp_shake256_init(tf_psa_crypto_mldsa_shake256_t *state)
+{
+    tf_psa_crypto_pqcp_mldsa_shake256_init((mld_shake256ctx *) &state->bytes);
+}
+
+void tf_psa_crypto_pqcp_shake256_absorb(tf_psa_crypto_mldsa_shake256_t *state,
+                                        const uint8_t *in, size_t inlen)
+{
+    tf_psa_crypto_pqcp_mldsa_shake256_absorb((mld_shake256ctx *) &state->bytes,
+                                             in, inlen);
+}
+
+void tf_psa_crypto_pqcp_shake256_finalize(tf_psa_crypto_mldsa_shake256_t *state)
+{
+    tf_psa_crypto_pqcp_mldsa_shake256_finalize((mld_shake256ctx *) &state->bytes);
+}
+
+void tf_psa_crypto_pqcp_shake256_squeeze(uint8_t *out, size_t outlen,
+                                         tf_psa_crypto_mldsa_shake256_t *state)
+{
+    tf_psa_crypto_pqcp_mldsa_shake256_squeeze(out, outlen,
+                                              (mld_shake256ctx *) &state->bytes);
+}
+
+void tf_psa_crypto_pqcp_shake256_release(tf_psa_crypto_mldsa_shake256_t *state)
+{
+    tf_psa_crypto_pqcp_mldsa_shake256_release((mld_shake256ctx *) &state->bytes);
+}
+#endif /*TF_PSA_CRYPTO_PQCP_OWN_SHAKE  */
+
 #endif /* TF_PSA_CRYPTO_PQCP_MLDSA_ENABLED */

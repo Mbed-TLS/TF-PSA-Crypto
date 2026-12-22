@@ -14,68 +14,7 @@
 #include <mbedtls/platform_util.h>
 #include <mbedtls/platform.h>
 
-#if defined(TF_PSA_CRYPTO_PQCP_OWN_SHAKE)
-#include "../mldsa-native/mldsa/src/fips202/fips202.h"
-
-/* The mldsa-native header defines the SHAKE context types, declares
- * the functions that work on that type, and declares macros mld_xxx.
- *
- * We need to expose the context type in our public headers since it
- * appears in multipart operation structure, but we don't want to
- * expose the function declarations. (Maybe we will in the future, but
- * at the time of writing, it would be a hassle because fips202.h
- * references many headers of mldsa-native that we don't want to
- * install.)
- *
- * Therefore we define a public type which has (at least) the same size
- * and alignment requirements as context type from mldsa-native, but
- * is a distinct type according to the C language. We call the
- * mldsa-native SHAKE functions through a wrapper that puns the
- * pointer type. We pun via a union to a byte array to make the compiler
- * understand that this must be aliasing of memory.
- *
- * In this source file, we want to call the SHAKE256 operations through
- * the same names as when using the PSA callbacks for SHAKE, i.e. the
- * mld_xxx names. So we replace the mld_xxx macros by wrappers that
- * do the necessary pointer punning.
- */
-
-#undef mld_shake256_init
-#undef mld_shake256_absorb
-#undef mld_shake256_finalize
-#undef mld_shake256_squeeze
-#undef mld_shake256_release
-
-static inline void mld_shake256_init(tf_psa_crypto_mldsa_shake256_t *state)
-{
-    MLD_NAMESPACE(shake256_init)((mld_shake256ctx *) &state->bytes);
-}
-
-static inline void mld_shake256_absorb(tf_psa_crypto_mldsa_shake256_t *state,
-                                       const uint8_t *in, size_t inlen)
-{
-    MLD_NAMESPACE(shake256_absorb)((mld_shake256ctx *) &state->bytes,
-                                   in, inlen);
-}
-
-static inline void mld_shake256_finalize(tf_psa_crypto_mldsa_shake256_t *state)
-{
-    MLD_NAMESPACE(shake256_finalize)((mld_shake256ctx *) &state->bytes);
-}
-
-static inline void mld_shake256_squeeze(uint8_t *out, size_t outlen,
-                                        tf_psa_crypto_mldsa_shake256_t *state)
-{
-    MLD_NAMESPACE(shake256_squeeze)(out, outlen,
-                                    (mld_shake256ctx *) &state->bytes);
-}
-
-static inline void mld_shake256_release(tf_psa_crypto_mldsa_shake256_t *state)
-{
-    MLD_NAMESPACE(shake256_release)((mld_shake256ctx *) &state->bytes);
-}
-
-#else /* TF_PSA_CRYPTO_PQCP_OWN_SHAKE */
+#if !defined(TF_PSA_CRYPTO_PQCP_OWN_SHAKE)
 #include "fips202_psa.h"
 #endif
 
@@ -531,25 +470,25 @@ static void hash_public_key(tf_psa_crypto_mldsa_shake256_t *shake_ctx,
                             const uint8_t *key_buffer, size_t key_buffer_size,
                             uint8_t tr[MLDSA_TRBYTES])
 {
-    mld_shake256_init(shake_ctx);
-    mld_shake256_absorb(shake_ctx, key_buffer, key_buffer_size);
-    mld_shake256_finalize(shake_ctx);
-    mld_shake256_squeeze(tr, MLDSA_TRBYTES, shake_ctx);
-    mld_shake256_release(shake_ctx);
+    tf_psa_crypto_pqcp_shake256_init(shake_ctx);
+    tf_psa_crypto_pqcp_shake256_absorb(shake_ctx, key_buffer, key_buffer_size);
+    tf_psa_crypto_pqcp_shake256_finalize(shake_ctx);
+    tf_psa_crypto_pqcp_shake256_squeeze(tr, MLDSA_TRBYTES, shake_ctx);
+    tf_psa_crypto_pqcp_shake256_release(shake_ctx);
 }
 
 static void start_pure(tf_psa_crypto_mldsa_shake256_t *shake_ctx,
                        const uint8_t tr[MLDSA_TRBYTES])
 {
-    mld_shake256_init(shake_ctx);
-    mld_shake256_absorb(shake_ctx, tr, MLDSA_TRBYTES);
+    tf_psa_crypto_pqcp_shake256_init(shake_ctx);
+    tf_psa_crypto_pqcp_shake256_absorb(shake_ctx, tr, MLDSA_TRBYTES);
 
     /* Hash the domain separation prefix */
     uint8_t pre[2] = {
         0,                  /* pure ML-DSA (1 for Hash-ML-DSA) */
         0,                  /* context length */
     };
-    mld_shake256_absorb(shake_ctx, pre, 2);
+    tf_psa_crypto_pqcp_shake256_absorb(shake_ctx, pre, 2);
 }
 
 psa_status_t tf_psa_crypto_mldsa_sign_setup(
@@ -628,7 +567,7 @@ cleanup:
     psa_status_t alloc_status = tf_psa_crypto_pqcp_alloc_done();
     if (status != PSA_SUCCESS || alloc_status != PSA_SUCCESS) {
         mbedtls_zeroize_and_free(operation->key, operation->key_length);
-        mld_shake256_release(&operation->shake);
+        tf_psa_crypto_pqcp_shake256_release(&operation->shake);
         mbedtls_platform_zeroize(operation, sizeof(*operation));
     }
     if (alloc_status != PSA_SUCCESS) {
@@ -670,7 +609,7 @@ psa_status_t tf_psa_crypto_mldsa_update(
     tf_psa_crypto_mldsa_operation_t *operation,
     const uint8_t *input, size_t input_length)
 {
-    mld_shake256_absorb(&operation->shake, input, input_length);
+    tf_psa_crypto_pqcp_shake256_absorb(&operation->shake, input, input_length);
     return PSA_SUCCESS;
 }
 
@@ -714,9 +653,9 @@ psa_status_t tf_psa_crypto_mldsa_sign_finish(
      * mutex. */
 
     uint8_t mu[MLDSA_CRHBYTES];
-    mld_shake256_finalize(&operation->shake);
-    mld_shake256_squeeze(mu, sizeof(mu), &operation->shake);
-    mld_shake256_release(&operation->shake);
+    tf_psa_crypto_pqcp_shake256_finalize(&operation->shake);
+    tf_psa_crypto_pqcp_shake256_squeeze(mu, sizeof(mu), &operation->shake);
+    tf_psa_crypto_pqcp_shake256_release(&operation->shake);
 
     uint8_t rnd[MLDSA_RNDBYTES];
     memset(rnd, 0, sizeof(rnd));
@@ -764,9 +703,9 @@ psa_status_t tf_psa_crypto_mldsa_verify_finish(
      * mutex. */
 
     uint8_t mu[MLDSA_CRHBYTES];
-    mld_shake256_finalize(&operation->shake);
-    mld_shake256_squeeze(mu, sizeof(mu), &operation->shake);
-    mld_shake256_release(&operation->shake);
+    tf_psa_crypto_pqcp_shake256_finalize(&operation->shake);
+    tf_psa_crypto_pqcp_shake256_squeeze(mu, sizeof(mu), &operation->shake);
+    tf_psa_crypto_pqcp_shake256_release(&operation->shake);
 
     int ret = tf_psa_crypto_pqcp_mldsa87_verify_internal(
         signature, signature_length,
@@ -798,7 +737,7 @@ psa_status_t tf_psa_crypto_mldsa_abort(
      */
     if (operation->parameter_set != 0) {
         mbedtls_zeroize_and_free(operation->key, operation->key_length);
-        mld_shake256_release(&operation->shake);
+        tf_psa_crypto_pqcp_shake256_release(&operation->shake);
     }
     mbedtls_platform_zeroize(operation, sizeof(*operation));
     return PSA_SUCCESS;
