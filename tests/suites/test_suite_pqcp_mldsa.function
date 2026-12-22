@@ -55,7 +55,6 @@ void smoke_87(data_t *seed)
     const uint8_t rnd[MLDSA_RNDBYTES] = { 0 };
     uint8_t *signature = NULL;
     const size_t signature_size = MLDSA_BYTES(87);
-    size_t signature_length = SIZE_MAX;
     uint8_t message[14] MBEDTLS_ATTRIBUTE_UNTERMINATED_STRING = "This is a test";
     const size_t message_length = sizeof(message);
 
@@ -76,14 +75,13 @@ void smoke_87(data_t *seed)
 
     /* Calculate a deterministic signature */
     TEST_EQUAL(tf_psa_crypto_pqcp_mldsa87_signature_internal(
-                   signature, &signature_length,
+                   signature,
                    message, message_length,
                    prefix, prefix_length, rnd, secret_key, 0), 0);
-    TEST_EQUAL(signature_length, MLDSA_BYTES(87));
 
     /* Verify the signature */
     TEST_EQUAL(tf_psa_crypto_pqcp_mldsa87_verify(
-                   signature, signature_length,
+                   signature,
                    message, message_length,
                    NULL, 0, public_key), 0);
 
@@ -152,15 +150,13 @@ void sign_deterministic_pure_87(data_t *private_key,
     PQCP_INIT();
 
     /* Calculate and check the deterministic signature */
-    size_t signature_length = SIZE_MAX;
+    const size_t signature_length = MLDSA_BYTES(87);
     TEST_EQUAL(tf_psa_crypto_pqcp_mldsa87_signature_internal(signature,
-                                                             &signature_length,
                                                              message->x, message->len,
                                                              prefix, prefix_length,
                                                              rnd,
                                                              private_key->x,
                                                              0), 0);
-    TEST_EQUAL(signature_length, MLDSA_BYTES(87));
     TEST_MEMORY_COMPARE(signature, signature_length,
                         expected_signature->x, expected_signature->len);
 
@@ -187,36 +183,14 @@ void verify_pure_87(data_t *public_key, data_t *message, data_t *signature)
     /* Verify the signature */
     TEST_CALLOC(candidate, candidate_size);
     memcpy(candidate, signature->x, signature->len);
-    TEST_EQUAL(tf_psa_crypto_pqcp_mldsa87_verify(candidate, candidate_size,
+    TEST_EQUAL(tf_psa_crypto_pqcp_mldsa87_verify(candidate,
                                                  message->x, message->len,
                                                  NULL, 0,
                                                  public_key->x), 0);
 
     /* Verify that a one-bit-off signature is wrong */
     candidate[candidate_size - 1] ^= 1;
-    TEST_EQUAL(tf_psa_crypto_pqcp_mldsa87_verify(candidate, candidate_size,
-                                                 message->x, message->len,
-                                                 NULL, 0,
-                                                 public_key->x), MLD_ERR_FAIL);
-    mbedtls_free(candidate);
-    candidate = NULL;
-
-    /* Verify that a shorter signature is rejected */
-    candidate_size = signature->len - 1;
-    TEST_CALLOC(candidate, candidate_size);
-    memcpy(candidate, signature->x, signature->len - 1);
-    TEST_EQUAL(tf_psa_crypto_pqcp_mldsa87_verify(candidate, candidate_size,
-                                                 message->x, message->len,
-                                                 NULL, 0,
-                                                 public_key->x), MLD_ERR_FAIL);
-    mbedtls_free(candidate);
-    candidate = NULL;
-
-    /* Verify that a longer signature is rejected */
-    candidate_size = signature->len + 1;
-    TEST_CALLOC(candidate, candidate_size);
-    memcpy(candidate, signature->x, signature->len);
-    TEST_EQUAL(tf_psa_crypto_pqcp_mldsa87_verify(candidate, candidate_size,
+    TEST_EQUAL(tf_psa_crypto_pqcp_mldsa87_verify(candidate,
                                                  message->x, message->len,
                                                  NULL, 0,
                                                  public_key->x), MLD_ERR_FAIL);
@@ -243,7 +217,6 @@ void shake_driver_calls(int expected)
     const uint8_t rnd[MLDSA_RNDBYTES] = { 0 };
     uint8_t *signature = NULL;
     const size_t signature_size = MLDSA_BYTES(87);
-    size_t signature_length = SIZE_MAX;
     uint8_t message[14] MBEDTLS_ATTRIBUTE_UNTERMINATED_STRING = "This is a test";
     const size_t message_length = sizeof(message);
 
@@ -271,10 +244,9 @@ void shake_driver_calls(int expected)
     /* Calculate a deterministic signature */
     mbedtls_test_driver_xof_hooks.hits = 0;
     TEST_EQUAL(tf_psa_crypto_pqcp_mldsa87_signature_internal(
-                   signature, &signature_length,
+                   signature,
                    message, message_length,
                    prefix, prefix_length, rnd, secret_key, 0), 0);
-    TEST_EQUAL(signature_length, MLDSA_BYTES(87));
     if (expected) {
         TEST_ASSERT(mbedtls_test_driver_xof_hooks.hits != 0);
     } else {
@@ -284,7 +256,7 @@ void shake_driver_calls(int expected)
     /* Verify the signature */
     mbedtls_test_driver_xof_hooks.hits = 0;
     TEST_EQUAL(tf_psa_crypto_pqcp_mldsa87_verify(
-                   signature, signature_length,
+                   signature,
                    message, message_length,
                    NULL, 0, public_key), 0);
     if (expected) {
