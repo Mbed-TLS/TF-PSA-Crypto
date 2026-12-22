@@ -193,7 +193,7 @@ void verify_pure_87(data_t *public_key, data_t *message, data_t *signature)
     TEST_EQUAL(tf_psa_crypto_pqcp_mldsa87_verify(candidate,
                                                  message->x, message->len,
                                                  NULL, 0,
-                                                 public_key->x), MLD_ERR_FAIL);
+                                                 public_key->x), MLD_ERR_INVALID_SIGNATURE);
     mbedtls_free(candidate);
     candidate = NULL;
 

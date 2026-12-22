@@ -43,24 +43,42 @@ MBEDTLS_STATIC_ASSERT(MLDSA87_BYTES == PSA_MLDSA_SIGNATURE_SIZE(87),
 /* For now, hard-coded value for MLDSA-87 */
 #define TF_PSA_CRYPTO_PQCP_MLDSA_EXPANDED_SECRET_MAX_SIZE MLDSA87_SECRETKEYBYTES
 
-static psa_status_t pqcp_to_psa_error(int ret, psa_status_t default_error)
+static psa_status_t pqcp_to_psa_error(int ret)
 {
-    if (ret == 0) {
-        return PSA_SUCCESS;
-    } else if (ret == MLD_ERR_OUT_OF_MEMORY) {
-        return PSA_ERROR_INSUFFICIENT_MEMORY;
-    } else if (ret == MLD_ERR_FAIL) {
-        return default_error;
-    } else {
-        /* MLD_ERR_RNG_FAIL is intentionally not mapped: we don't install
-         * mldsa-native's RNG callback (mu is computed on our side for
-         * hedged ML-DSA), so it shouldn't be reachable. It would land
-         * here and be reported as a generic driver failure.
-         *
-         * Not really hardware, but PSA_ERROR_HARDWARE_FAILURE is the
-         * fallback error code for something unexpectedly going wrong
-         * in a driver. */
-        return PSA_ERROR_HARDWARE_FAILURE;
+    switch (ret) {
+        case 0:
+            return PSA_SUCCESS;
+        case MLD_ERR_FAIL:
+            /* Not really hardware, but PSA_ERROR_HARDWARE_FAILURE is the
+             * fallback error code for something unexpectedly going wrong
+             * in a driver. */
+            return PSA_ERROR_HARDWARE_FAILURE;
+        case MLD_ERR_OUT_OF_MEMORY:
+            return PSA_ERROR_INSUFFICIENT_MEMORY;
+#if 0 // unused feature (randomized signature)
+        case MLD_ERR_RNG_FAIL:
+            return PSA_ERROR_INSUFFICIENT_ENTROPY;
+#endif
+        case MLD_ERR_SIGN_ATTEMPTS_EXHAUSTED:
+            /* Can happen with probability < 1^{-256} */
+            return PSA_ERROR_HARDWARE_FAILURE;
+        case MLD_ERR_INVALID_SIGNATURE:
+            return PSA_ERROR_INVALID_SIGNATURE;
+        case MLD_ERR_INVALID_KEY:
+            return PSA_ERROR_INVALID_ARGUMENT;
+#if 0 // unused feature (self-test)
+        case MLD_ERR_PCT_FAIL:
+            return PSA_ERROR_HARDWARE_FAILURE;
+#endif
+        case MLD_ERR_INVALID_ARG:
+            /* We don't intend to pass an invalid argument to mldsa-native,
+             * so this is an internal errror for TF-PSA-Crypto. */
+            return PSA_ERROR_CORRUPTION_DETECTED;
+        default:
+            /* Not really hardware, but PSA_ERROR_HARDWARE_FAILURE is the
+             * fallback error code for something unexpectedly going wrong
+             * in a driver. */
+            return PSA_ERROR_HARDWARE_FAILURE;
     }
 }
 
@@ -99,7 +117,7 @@ psa_status_t tf_psa_crypto_mldsa_expand_private_key(
 
     status = tf_psa_crypto_pqcp_alloc_done();
     if (status == PSA_SUCCESS) {
-        status = pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+        status = pqcp_to_psa_error(ret);
     }
     if (status == PSA_SUCCESS) {
         /* This function is guaranteed to support
@@ -159,7 +177,7 @@ cleanup:
     if (status != PSA_SUCCESS) {
         return status;
     } else {
-        return pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+        return pqcp_to_psa_error(ret);
     }
 }
 
@@ -190,7 +208,7 @@ static psa_status_t export_public_from_expanded(
     }
 
     int ret = tf_psa_crypto_pqcp_mldsa87_pk_from_sk(data, sk);
-    status = pqcp_to_psa_error(ret, PSA_ERROR_INVALID_ARGUMENT);
+    status = pqcp_to_psa_error(ret);
     if (status == PSA_SUCCESS) {
         *data_length = public_key_length;
     }
@@ -286,7 +304,7 @@ psa_status_t tf_psa_crypto_mldsa_generate_key_custom(
     if (status != PSA_SUCCESS) {
         return status;
     }
-    status = pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+    status = pqcp_to_psa_error(ret);
     if (status != PSA_SUCCESS) {
         return status;
     }
@@ -338,7 +356,7 @@ static psa_status_t sign_from_seed(
 
 cleanup:
     mbedtls_platform_zeroize(secret, sizeof(secret));
-    return pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+    return pqcp_to_psa_error(ret);
 }
 
 psa_status_t tf_psa_crypto_mldsa_sign_message(
@@ -380,8 +398,7 @@ psa_status_t tf_psa_crypto_mldsa_sign_message(
     } else if (key_buffer_size == SEED_SIZE + MLDSA87_SECRETKEYBYTES) {
         status = pqcp_to_psa_error(sign_from_expanded(key_buffer + SEED_SIZE,
                                                       message, message_length,
-                                                      signature),
-                                   PSA_ERROR_HARDWARE_FAILURE);
+                                                      signature));
     } else {
         status = PSA_ERROR_INVALID_ARGUMENT;
     }
@@ -436,7 +453,7 @@ psa_status_t tf_psa_crypto_mldsa_verify_message(
     if (alloc_status != PSA_SUCCESS) {
         return alloc_status;
     } else {
-        return pqcp_to_psa_error(ret, PSA_ERROR_INVALID_SIGNATURE);
+        return pqcp_to_psa_error(ret);
     }
 }
 
@@ -557,7 +574,7 @@ psa_status_t tf_psa_crypto_mldsa_sign_setup(
                                                           operation->key,
                                                           key_buffer);
     if (ret != 0) {
-        status = pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+        status = pqcp_to_psa_error(ret);
         goto cleanup;
     }
 
@@ -677,7 +694,7 @@ psa_status_t tf_psa_crypto_mldsa_sign_finish(
     if (abort_status != PSA_SUCCESS) {
         return abort_status;
     }
-    status = pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+    status = pqcp_to_psa_error(ret);
     if (status == PSA_SUCCESS) {
         *signature_length = actual_signature_length;
     }
@@ -728,7 +745,7 @@ psa_status_t tf_psa_crypto_mldsa_verify_finish(
     if (abort_status != PSA_SUCCESS) {
         return abort_status;
     }
-    return pqcp_to_psa_error(ret, PSA_ERROR_INVALID_SIGNATURE);
+    return pqcp_to_psa_error(ret);
 }
 
 psa_status_t tf_psa_crypto_mldsa_abort(
