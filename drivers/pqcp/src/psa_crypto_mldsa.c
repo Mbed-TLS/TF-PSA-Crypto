@@ -14,68 +14,7 @@
 #include <mbedtls/platform_util.h>
 #include <mbedtls/platform.h>
 
-#if defined(TF_PSA_CRYPTO_PQCP_OWN_SHAKE)
-#include "../mldsa-native/mldsa/src/fips202/fips202.h"
-
-/* The mldsa-native header defines the SHAKE context types, declares
- * the functions that work on that type, and declares macros mld_xxx.
- *
- * We need to expose the context type in our public headers since it
- * appears in multipart operation structure, but we don't want to
- * expose the function declarations. (Maybe we will in the future, but
- * at the time of writing, it would be a hassle because fips202.h
- * references many headers of mldsa-native that we don't want to
- * install.)
- *
- * Therefore we define a public type which has (at least) the same size
- * and alignment requirements as context type from mldsa-native, but
- * is a distinct type according to the C language. We call the
- * mldsa-native SHAKE functions through a wrapper that puns the
- * pointer type. We pun via a union to a byte array to make the compiler
- * understand that this must be aliasing of memory.
- *
- * In this source file, we want to call the SHAKE256 operations through
- * the same names as when using the PSA callbacks for SHAKE, i.e. the
- * mld_xxx names. So we replace the mld_xxx macros by wrappers that
- * do the necessary pointer punning.
- */
-
-#undef mld_shake256_init
-#undef mld_shake256_absorb
-#undef mld_shake256_finalize
-#undef mld_shake256_squeeze
-#undef mld_shake256_release
-
-static inline void mld_shake256_init(tf_psa_crypto_mldsa_shake256_t *state)
-{
-    MLD_NAMESPACE(shake256_init)((mld_shake256ctx *) &state->bytes);
-}
-
-static inline void mld_shake256_absorb(tf_psa_crypto_mldsa_shake256_t *state,
-                                       const uint8_t *in, size_t inlen)
-{
-    MLD_NAMESPACE(shake256_absorb)((mld_shake256ctx *) &state->bytes,
-                                   in, inlen);
-}
-
-static inline void mld_shake256_finalize(tf_psa_crypto_mldsa_shake256_t *state)
-{
-    MLD_NAMESPACE(shake256_finalize)((mld_shake256ctx *) &state->bytes);
-}
-
-static inline void mld_shake256_squeeze(uint8_t *out, size_t outlen,
-                                        tf_psa_crypto_mldsa_shake256_t *state)
-{
-    MLD_NAMESPACE(shake256_squeeze)(out, outlen,
-                                    (mld_shake256ctx *) &state->bytes);
-}
-
-static inline void mld_shake256_release(tf_psa_crypto_mldsa_shake256_t *state)
-{
-    MLD_NAMESPACE(shake256_release)((mld_shake256ctx *) &state->bytes);
-}
-
-#else /* TF_PSA_CRYPTO_PQCP_OWN_SHAKE */
+#if !defined(TF_PSA_CRYPTO_PQCP_OWN_SHAKE)
 #include "fips202_psa.h"
 #endif
 
@@ -104,24 +43,42 @@ MBEDTLS_STATIC_ASSERT(MLDSA87_BYTES == PSA_MLDSA_SIGNATURE_SIZE(87),
 /* For now, hard-coded value for MLDSA-87 */
 #define TF_PSA_CRYPTO_PQCP_MLDSA_EXPANDED_SECRET_MAX_SIZE MLDSA87_SECRETKEYBYTES
 
-static psa_status_t pqcp_to_psa_error(int ret, psa_status_t default_error)
+static psa_status_t pqcp_to_psa_error(int ret)
 {
-    if (ret == 0) {
-        return PSA_SUCCESS;
-    } else if (ret == MLD_ERR_OUT_OF_MEMORY) {
-        return PSA_ERROR_INSUFFICIENT_MEMORY;
-    } else if (ret == MLD_ERR_FAIL) {
-        return default_error;
-    } else {
-        /* MLD_ERR_RNG_FAIL is intentionally not mapped: we don't install
-         * mldsa-native's RNG callback (mu is computed on our side for
-         * hedged ML-DSA), so it shouldn't be reachable. It would land
-         * here and be reported as a generic driver failure.
-         *
-         * Not really hardware, but PSA_ERROR_HARDWARE_FAILURE is the
-         * fallback error code for something unexpectedly going wrong
-         * in a driver. */
-        return PSA_ERROR_HARDWARE_FAILURE;
+    switch (ret) {
+        case 0:
+            return PSA_SUCCESS;
+        case MLD_ERR_FAIL:
+            /* Not really hardware, but PSA_ERROR_HARDWARE_FAILURE is the
+             * fallback error code for something unexpectedly going wrong
+             * in a driver. */
+            return PSA_ERROR_HARDWARE_FAILURE;
+        case MLD_ERR_OUT_OF_MEMORY:
+            return PSA_ERROR_INSUFFICIENT_MEMORY;
+#if 0 // unused feature (randomized signature)
+        case MLD_ERR_RNG_FAIL:
+            return PSA_ERROR_INSUFFICIENT_ENTROPY;
+#endif
+        case MLD_ERR_SIGN_ATTEMPTS_EXHAUSTED:
+            /* Can happen with probability < 1^{-256} */
+            return PSA_ERROR_HARDWARE_FAILURE;
+        case MLD_ERR_INVALID_SIGNATURE:
+            return PSA_ERROR_INVALID_SIGNATURE;
+        case MLD_ERR_INVALID_KEY:
+            return PSA_ERROR_INVALID_ARGUMENT;
+#if 0 // unused feature (self-test)
+        case MLD_ERR_PCT_FAIL:
+            return PSA_ERROR_HARDWARE_FAILURE;
+#endif
+        case MLD_ERR_INVALID_ARG:
+            /* We don't intend to pass an invalid argument to mldsa-native,
+             * so this is an internal errror for TF-PSA-Crypto. */
+            return PSA_ERROR_CORRUPTION_DETECTED;
+        default:
+            /* Not really hardware, but PSA_ERROR_HARDWARE_FAILURE is the
+             * fallback error code for something unexpectedly going wrong
+             * in a driver. */
+            return PSA_ERROR_HARDWARE_FAILURE;
     }
 }
 
@@ -160,7 +117,7 @@ psa_status_t tf_psa_crypto_mldsa_expand_private_key(
 
     status = tf_psa_crypto_pqcp_alloc_done();
     if (status == PSA_SUCCESS) {
-        status = pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+        status = pqcp_to_psa_error(ret);
     }
     if (status == PSA_SUCCESS) {
         /* This function is guaranteed to support
@@ -220,7 +177,7 @@ cleanup:
     if (status != PSA_SUCCESS) {
         return status;
     } else {
-        return pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+        return pqcp_to_psa_error(ret);
     }
 }
 
@@ -251,7 +208,7 @@ static psa_status_t export_public_from_expanded(
     }
 
     int ret = tf_psa_crypto_pqcp_mldsa87_pk_from_sk(data, sk);
-    status = pqcp_to_psa_error(ret, PSA_ERROR_INVALID_ARGUMENT);
+    status = pqcp_to_psa_error(ret);
     if (status == PSA_SUCCESS) {
         *data_length = public_key_length;
     }
@@ -347,7 +304,7 @@ psa_status_t tf_psa_crypto_mldsa_generate_key_custom(
     if (status != PSA_SUCCESS) {
         return status;
     }
-    status = pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+    status = pqcp_to_psa_error(ret);
     if (status != PSA_SUCCESS) {
         return status;
     }
@@ -364,14 +321,13 @@ exit:
 static int sign_from_expanded(
     const uint8_t *secret,
     const uint8_t *message, size_t message_length,
-    uint8_t *signature, size_t *signature_length)
+    uint8_t *signature)
 {
     const uint8_t prefix[2] = { 0, 0 }; // pure ML-DSA with empty context
     const size_t prefix_length = sizeof(prefix);
     const uint8_t rnd[MLDSA_RNDBYTES] = { 0 };
 
     return tf_psa_crypto_pqcp_mldsa87_signature_internal(signature,
-                                                         signature_length,
                                                          message, message_length,
                                                          prefix, prefix_length,
                                                          rnd,
@@ -382,7 +338,7 @@ static int sign_from_expanded(
 static psa_status_t sign_from_seed(
     const uint8_t seed[SEED_SIZE],
     const uint8_t *message, size_t message_length,
-    uint8_t *signature, size_t *signature_length)
+    uint8_t *signature)
 {
     uint8_t secret[TF_PSA_CRYPTO_PQCP_MLDSA_EXPANDED_SECRET_MAX_SIZE];
     uint8_t public[TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_MAX_SIZE];
@@ -396,11 +352,11 @@ static psa_status_t sign_from_seed(
 
     ret = sign_from_expanded(secret,
                              message, message_length,
-                             signature, signature_length);
+                             signature);
 
 cleanup:
     mbedtls_platform_zeroize(secret, sizeof(secret));
-    return pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+    return pqcp_to_psa_error(ret);
 }
 
 psa_status_t tf_psa_crypto_mldsa_sign_message(
@@ -438,12 +394,11 @@ psa_status_t tf_psa_crypto_mldsa_sign_message(
     if (key_buffer_size == SEED_SIZE) {
         status = sign_from_seed(key_buffer,
                                 message, message_length,
-                                signature, signature_length);
+                                signature);
     } else if (key_buffer_size == SEED_SIZE + MLDSA87_SECRETKEYBYTES) {
         status = pqcp_to_psa_error(sign_from_expanded(key_buffer + SEED_SIZE,
                                                       message, message_length,
-                                                      signature, signature_length),
-                                   PSA_ERROR_HARDWARE_FAILURE);
+                                                      signature));
     } else {
         status = PSA_ERROR_INVALID_ARGUMENT;
     }
@@ -451,9 +406,11 @@ psa_status_t tf_psa_crypto_mldsa_sign_message(
     psa_status_t alloc_status = tf_psa_crypto_pqcp_alloc_done();
     if (alloc_status != PSA_SUCCESS) {
         return alloc_status;
-    } else {
-        return status;
     }
+    if (status == PSA_SUCCESS) {
+        *signature_length = actual_signature_length;
+    }
+    return status;
 }
 
 psa_status_t tf_psa_crypto_mldsa_verify_message(
@@ -487,7 +444,7 @@ psa_status_t tf_psa_crypto_mldsa_verify_message(
         return status;
     }
 
-    int ret = tf_psa_crypto_pqcp_mldsa87_verify(signature, signature_length,
+    int ret = tf_psa_crypto_pqcp_mldsa87_verify(signature,
                                                 message, message_length,
                                                 NULL, 0,
                                                 key_buffer);
@@ -496,7 +453,7 @@ psa_status_t tf_psa_crypto_mldsa_verify_message(
     if (alloc_status != PSA_SUCCESS) {
         return alloc_status;
     } else {
-        return pqcp_to_psa_error(ret, PSA_ERROR_INVALID_SIGNATURE);
+        return pqcp_to_psa_error(ret);
     }
 }
 
@@ -531,25 +488,25 @@ static void hash_public_key(tf_psa_crypto_mldsa_shake256_t *shake_ctx,
                             const uint8_t *key_buffer, size_t key_buffer_size,
                             uint8_t tr[MLDSA_TRBYTES])
 {
-    mld_shake256_init(shake_ctx);
-    mld_shake256_absorb(shake_ctx, key_buffer, key_buffer_size);
-    mld_shake256_finalize(shake_ctx);
-    mld_shake256_squeeze(tr, MLDSA_TRBYTES, shake_ctx);
-    mld_shake256_release(shake_ctx);
+    tf_psa_crypto_pqcp_shake256_init(shake_ctx);
+    tf_psa_crypto_pqcp_shake256_absorb(shake_ctx, key_buffer, key_buffer_size);
+    tf_psa_crypto_pqcp_shake256_finalize(shake_ctx);
+    tf_psa_crypto_pqcp_shake256_squeeze(tr, MLDSA_TRBYTES, shake_ctx);
+    tf_psa_crypto_pqcp_shake256_release(shake_ctx);
 }
 
 static void start_pure(tf_psa_crypto_mldsa_shake256_t *shake_ctx,
                        const uint8_t tr[MLDSA_TRBYTES])
 {
-    mld_shake256_init(shake_ctx);
-    mld_shake256_absorb(shake_ctx, tr, MLDSA_TRBYTES);
+    tf_psa_crypto_pqcp_shake256_init(shake_ctx);
+    tf_psa_crypto_pqcp_shake256_absorb(shake_ctx, tr, MLDSA_TRBYTES);
 
     /* Hash the domain separation prefix */
     uint8_t pre[2] = {
         0,                  /* pure ML-DSA (1 for Hash-ML-DSA) */
         0,                  /* context length */
     };
-    mld_shake256_absorb(shake_ctx, pre, 2);
+    tf_psa_crypto_pqcp_shake256_absorb(shake_ctx, pre, 2);
 }
 
 psa_status_t tf_psa_crypto_mldsa_sign_setup(
@@ -617,7 +574,7 @@ psa_status_t tf_psa_crypto_mldsa_sign_setup(
                                                           operation->key,
                                                           key_buffer);
     if (ret != 0) {
-        status = pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+        status = pqcp_to_psa_error(ret);
         goto cleanup;
     }
 
@@ -628,7 +585,7 @@ cleanup:
     psa_status_t alloc_status = tf_psa_crypto_pqcp_alloc_done();
     if (status != PSA_SUCCESS || alloc_status != PSA_SUCCESS) {
         mbedtls_zeroize_and_free(operation->key, operation->key_length);
-        mld_shake256_release(&operation->shake);
+        tf_psa_crypto_pqcp_shake256_release(&operation->shake);
         mbedtls_platform_zeroize(operation, sizeof(*operation));
     }
     if (alloc_status != PSA_SUCCESS) {
@@ -670,7 +627,7 @@ psa_status_t tf_psa_crypto_mldsa_update(
     tf_psa_crypto_mldsa_operation_t *operation,
     const uint8_t *input, size_t input_length)
 {
-    mld_shake256_absorb(&operation->shake, input, input_length);
+    tf_psa_crypto_pqcp_shake256_absorb(&operation->shake, input, input_length);
     return PSA_SUCCESS;
 }
 
@@ -684,7 +641,8 @@ psa_status_t tf_psa_crypto_mldsa_sign_finish(
     if (operation->parameter_set != 87) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
-    if (signature_size < MLDSA87_BYTES) {
+    size_t actual_signature_length = MLDSA87_BYTES;
+    if (signature_size < actual_signature_length) {
         return PSA_ERROR_BUFFER_TOO_SMALL;
     }
 
@@ -714,15 +672,15 @@ psa_status_t tf_psa_crypto_mldsa_sign_finish(
      * mutex. */
 
     uint8_t mu[MLDSA_CRHBYTES];
-    mld_shake256_finalize(&operation->shake);
-    mld_shake256_squeeze(mu, sizeof(mu), &operation->shake);
-    mld_shake256_release(&operation->shake);
+    tf_psa_crypto_pqcp_shake256_finalize(&operation->shake);
+    tf_psa_crypto_pqcp_shake256_squeeze(mu, sizeof(mu), &operation->shake);
+    tf_psa_crypto_pqcp_shake256_release(&operation->shake);
 
     uint8_t rnd[MLDSA_RNDBYTES];
     memset(rnd, 0, sizeof(rnd));
 
     int ret = tf_psa_crypto_pqcp_mldsa87_signature_internal(
-        signature, signature_length,
+        signature,
         mu, sizeof(mu),
         NULL, 0, rnd,
         private_key, 1);
@@ -736,7 +694,11 @@ psa_status_t tf_psa_crypto_mldsa_sign_finish(
     if (abort_status != PSA_SUCCESS) {
         return abort_status;
     }
-    return pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+    status = pqcp_to_psa_error(ret);
+    if (status == PSA_SUCCESS) {
+        *signature_length = actual_signature_length;
+    }
+    return status;
 }
 
 psa_status_t tf_psa_crypto_mldsa_verify_finish(
@@ -764,12 +726,12 @@ psa_status_t tf_psa_crypto_mldsa_verify_finish(
      * mutex. */
 
     uint8_t mu[MLDSA_CRHBYTES];
-    mld_shake256_finalize(&operation->shake);
-    mld_shake256_squeeze(mu, sizeof(mu), &operation->shake);
-    mld_shake256_release(&operation->shake);
+    tf_psa_crypto_pqcp_shake256_finalize(&operation->shake);
+    tf_psa_crypto_pqcp_shake256_squeeze(mu, sizeof(mu), &operation->shake);
+    tf_psa_crypto_pqcp_shake256_release(&operation->shake);
 
     int ret = tf_psa_crypto_pqcp_mldsa87_verify_internal(
-        signature, signature_length,
+        signature,
         mu, sizeof(mu),
         NULL, 0,
         key_buffer, 1);
@@ -783,7 +745,7 @@ psa_status_t tf_psa_crypto_mldsa_verify_finish(
     if (abort_status != PSA_SUCCESS) {
         return abort_status;
     }
-    return pqcp_to_psa_error(ret, PSA_ERROR_INVALID_SIGNATURE);
+    return pqcp_to_psa_error(ret);
 }
 
 psa_status_t tf_psa_crypto_mldsa_abort(
@@ -798,7 +760,7 @@ psa_status_t tf_psa_crypto_mldsa_abort(
      */
     if (operation->parameter_set != 0) {
         mbedtls_zeroize_and_free(operation->key, operation->key_length);
-        mld_shake256_release(&operation->shake);
+        tf_psa_crypto_pqcp_shake256_release(&operation->shake);
     }
     mbedtls_platform_zeroize(operation, sizeof(*operation));
     return PSA_SUCCESS;

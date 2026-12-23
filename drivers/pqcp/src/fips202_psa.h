@@ -112,6 +112,15 @@ static inline void mld_shake256(uint8_t *out, size_t outlen,
     mld_shake256_release(&state);
 }
 
+/* Alternative names used in our driver code. Only multipart SHAKE256
+ * is needed. When using the SHAKE implementation from mldsa-native,
+ * these names are linkable functions. */
+#define tf_psa_crypto_pqcp_shake256_init mld_shake256_init
+#define tf_psa_crypto_pqcp_shake256_absorb mld_shake256_absorb
+#define tf_psa_crypto_pqcp_shake256_finalize mld_shake256_finalize
+#define tf_psa_crypto_pqcp_shake256_squeeze mld_shake256_squeeze
+#define tf_psa_crypto_pqcp_shake256_release mld_shake256_release
+
 #endif /* !defined(TF_PSA_CRYPTO_PQCP_OWN_SHAKE) */
 
 #endif /* TF_PSA_CRYTO_SRC_FIPS202_MBEDTLS_H */

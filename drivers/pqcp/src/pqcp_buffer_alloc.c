@@ -9,7 +9,12 @@
     defined(TF_PSA_CRYPTO_PQCP_BUFFER_ALLOC)
 
 #include "wrap_mldsa_native.h"
-#include "src/common.h"
+
+/* Use the same definition of MLD_ALIGN to define the buffer that
+ * mldsa-native uses to allocate chunks of the buffer.
+ * This shouldn't be necessary, but may save a few bytes of unused memory
+ * at the beginning of the buffer. */
+#include "src/sys.h"
 
 static MLD_ALIGN uint8_t tf_psa_crypto_pqcp_alloc_buffer[TF_PSA_CRYPTO_PQCP_ALLOC_BUFFER_SIZE];
 MBEDTLS_STATIC_TESTABLE size_t tf_psa_crypto_pqcp_alloc_used;

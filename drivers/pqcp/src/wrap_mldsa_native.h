@@ -32,6 +32,24 @@
 #  undef MLD_CONFIG_PARAMETER_SET
 #endif
 
+#if defined(TF_PSA_CRYPTO_PQCP_OWN_SHAKE)
+/* To implement multipart sign/verify (and later randomized signature),
+ * our MLDSA driver needs SHAKE256. When mldsa-native uses its own SHAKE
+ * (a.k.a. fips202) implementation, use the same implementation in our
+ * driver. This way we don't need MLDSA to require a PSA SHAKE256 even
+ * when it provides its own. */
+
+#include <tf-psa-crypto/private/crypto_struct_pqcp.h>
+
+void tf_psa_crypto_pqcp_shake256_init(tf_psa_crypto_mldsa_shake256_t *state);
+void tf_psa_crypto_pqcp_shake256_absorb(tf_psa_crypto_mldsa_shake256_t *state,
+                                        const uint8_t *in, size_t inlen);
+void tf_psa_crypto_pqcp_shake256_finalize(tf_psa_crypto_mldsa_shake256_t *state);
+void tf_psa_crypto_pqcp_shake256_squeeze(uint8_t *out, size_t outlen,
+                                         tf_psa_crypto_mldsa_shake256_t *state);
+void tf_psa_crypto_pqcp_shake256_release(tf_psa_crypto_mldsa_shake256_t *state);
+#endif /* TF_PSA_CRYPTO_PQCP_OWN_SHAKE */
+
 #endif  /* TF_PSA_CRYPTO_PQCP_MLDSA_ENABLED */
 
 #endif /* <wrap_mldsa_native.h> */
