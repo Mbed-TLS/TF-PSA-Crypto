@@ -73,7 +73,7 @@ typedef struct psa_tls12_prf_key_derivation_s {
     uint8_t MBEDTLS_PRIVATE(left_in_block);
 
     /* The 1-based number of the block. */
-    uint8_t MBEDTLS_PRIVATE(block_number);
+    size_t MBEDTLS_PRIVATE(block_number);
 
     psa_tls12_prf_key_derivation_state_t MBEDTLS_PRIVATE(state);
 
