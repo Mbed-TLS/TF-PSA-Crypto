@@ -1,0 +1,6 @@
+Bugfix
+   * Fix psa_key_derivation_output_bytes() failing with
+     PSA_ERROR_CORRUPTION_DETECTED when more than 255 blocks of output (8160
+     bytes with SHA-256) were requested from a PSA_ALG_TLS12_PRF operation,
+     although this algorithm has unlimited capacity. Fixes mbedtls issue
+     #9744.

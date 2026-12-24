@@ -36,7 +36,7 @@ typedef struct {
 #error "PSA_HASH_MAX_SIZE does not fit in uint8_t"
 #endif
     uint8_t MBEDTLS_PRIVATE(offset_in_block);
-    size_t MBEDTLS_PRIVATE(block_number);
+    uint8_t MBEDTLS_PRIVATE(block_number);
     unsigned int MBEDTLS_PRIVATE(state) : 2;
     unsigned int MBEDTLS_PRIVATE(info_set) : 1;
     uint8_t MBEDTLS_PRIVATE(output_block)[PSA_HASH_MAX_SIZE];
@@ -73,7 +73,7 @@ typedef struct psa_tls12_prf_key_derivation_s {
     uint8_t MBEDTLS_PRIVATE(left_in_block);
 
     /* The 1-based number of the block. */
-    uint8_t MBEDTLS_PRIVATE(block_number);
+    size_t MBEDTLS_PRIVATE(block_number);
 
     psa_tls12_prf_key_derivation_state_t MBEDTLS_PRIVATE(state);
 
