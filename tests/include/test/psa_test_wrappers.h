@@ -759,6 +759,19 @@ psa_status_t mbedtls_test_wrap_psa_sign_hash_start(
 #define psa_sign_hash_start(arg0_operation, arg1_key, arg2_alg, arg3_hash, arg4_hash_length) \
     mbedtls_test_wrap_psa_sign_hash_start(arg0_operation, arg1_key, arg2_alg, arg3_hash, arg4_hash_length)
 
+psa_status_t mbedtls_test_wrap_psa_sign_hash_with_context(
+    mbedtls_svc_key_id_t arg0_key,
+    psa_algorithm_t arg1_alg,
+    const uint8_t *arg2_hash,
+    size_t arg3_hash_length,
+    const uint8_t *arg4_context,
+    size_t arg5_context_length,
+    uint8_t *arg6_signature,
+    size_t arg7_signature_size,
+    size_t *arg8_signature_length);
+#define psa_sign_hash_with_context(arg0_key, arg1_alg, arg2_hash, arg3_hash_length, arg4_context, arg5_context_length, arg6_signature, arg7_signature_size, arg8_signature_length) \
+    mbedtls_test_wrap_psa_sign_hash_with_context(arg0_key, arg1_alg, arg2_hash, arg3_hash_length, arg4_context, arg5_context_length, arg6_signature, arg7_signature_size, arg8_signature_length)
+
 psa_status_t mbedtls_test_wrap_psa_sign_message(
     mbedtls_svc_key_id_t arg0_key,
     psa_algorithm_t arg1_alg,
@@ -769,6 +782,19 @@ psa_status_t mbedtls_test_wrap_psa_sign_message(
     size_t *arg6_signature_length);
 #define psa_sign_message(arg0_key, arg1_alg, arg2_input, arg3_input_length, arg4_signature, arg5_signature_size, arg6_signature_length) \
     mbedtls_test_wrap_psa_sign_message(arg0_key, arg1_alg, arg2_input, arg3_input_length, arg4_signature, arg5_signature_size, arg6_signature_length)
+
+psa_status_t mbedtls_test_wrap_psa_sign_message_with_context(
+    mbedtls_svc_key_id_t arg0_key,
+    psa_algorithm_t arg1_alg,
+    const uint8_t *arg2_input,
+    size_t arg3_input_length,
+    const uint8_t *arg4_context,
+    size_t arg5_context_length,
+    uint8_t *arg6_signature,
+    size_t arg7_signature_size,
+    size_t *arg8_signature_length);
+#define psa_sign_message_with_context(arg0_key, arg1_alg, arg2_input, arg3_input_length, arg4_context, arg5_context_length, arg6_signature, arg7_signature_size, arg8_signature_length) \
+    mbedtls_test_wrap_psa_sign_message_with_context(arg0_key, arg1_alg, arg2_input, arg3_input_length, arg4_context, arg5_context_length, arg6_signature, arg7_signature_size, arg8_signature_length)
 
 psa_status_t mbedtls_test_wrap_psa_verify_hash(
     mbedtls_svc_key_id_t arg0_key,
@@ -801,6 +827,18 @@ psa_status_t mbedtls_test_wrap_psa_verify_hash_start(
 #define psa_verify_hash_start(arg0_operation, arg1_key, arg2_alg, arg3_hash, arg4_hash_length, arg5_signature, arg6_signature_length) \
     mbedtls_test_wrap_psa_verify_hash_start(arg0_operation, arg1_key, arg2_alg, arg3_hash, arg4_hash_length, arg5_signature, arg6_signature_length)
 
+psa_status_t mbedtls_test_wrap_psa_verify_hash_with_context(
+    mbedtls_svc_key_id_t arg0_key,
+    psa_algorithm_t arg1_alg,
+    const uint8_t *arg2_hash,
+    size_t arg3_hash_length,
+    const uint8_t *arg4_context,
+    size_t arg5_context_length,
+    const uint8_t *arg6_signature,
+    size_t arg7_signature_length);
+#define psa_verify_hash_with_context(arg0_key, arg1_alg, arg2_hash, arg3_hash_length, arg4_context, arg5_context_length, arg6_signature, arg7_signature_length) \
+    mbedtls_test_wrap_psa_verify_hash_with_context(arg0_key, arg1_alg, arg2_hash, arg3_hash_length, arg4_context, arg5_context_length, arg6_signature, arg7_signature_length)
+
 psa_status_t mbedtls_test_wrap_psa_verify_message(
     mbedtls_svc_key_id_t arg0_key,
     psa_algorithm_t arg1_alg,
@@ -810,6 +848,18 @@ psa_status_t mbedtls_test_wrap_psa_verify_message(
     size_t arg5_signature_length);
 #define psa_verify_message(arg0_key, arg1_alg, arg2_input, arg3_input_length, arg4_signature, arg5_signature_length) \
     mbedtls_test_wrap_psa_verify_message(arg0_key, arg1_alg, arg2_input, arg3_input_length, arg4_signature, arg5_signature_length)
+
+psa_status_t mbedtls_test_wrap_psa_verify_message_with_context(
+    mbedtls_svc_key_id_t arg0_key,
+    psa_algorithm_t arg1_alg,
+    const uint8_t *arg2_input,
+    size_t arg3_input_length,
+    const uint8_t *arg4_context,
+    size_t arg5_context_length,
+    const uint8_t *arg6_signature,
+    size_t arg7_signature_length);
+#define psa_verify_message_with_context(arg0_key, arg1_alg, arg2_input, arg3_input_length, arg4_context, arg5_context_length, arg6_signature, arg7_signature_length) \
+    mbedtls_test_wrap_psa_verify_message_with_context(arg0_key, arg1_alg, arg2_input, arg3_input_length, arg4_context, arg5_context_length, arg6_signature, arg7_signature_length)
 
 psa_status_t mbedtls_test_wrap_psa_xof_abort(
     psa_xof_operation_t *arg0_operation);
