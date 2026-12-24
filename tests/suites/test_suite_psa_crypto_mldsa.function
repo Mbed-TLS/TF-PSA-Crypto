@@ -1629,3 +1629,75 @@ exit:
     poison_cleanup();
 }
 /* END_CASE */
+
+/* BEGIN_CASE */
+void sign_verify_with_context(int bits_arg,
+                              data_t *seed,
+                              data_t *public_key,
+                              data_t *message,
+                              data_t *context,
+                              data_t *expected_signature,
+                              psa_status_t expected_status)
+{
+    psa_key_attributes_t priv_attr = PSA_KEY_ATTRIBUTES_INIT;
+    psa_key_attributes_t pub_attr = PSA_KEY_ATTRIBUTES_INIT;
+    uint8_t *signature = NULL;
+    size_t signature_size = expected_signature->len > 0 ?
+                            expected_signature->len :
+                            PSA_MLDSA_SIGNATURE_SIZE((size_t) bits_arg);
+    size_t signature_length = SIZE_MAX;
+
+    PSA_INIT();
+
+    psa_set_key_type(&priv_attr, PSA_KEY_TYPE_ML_DSA_KEY_PAIR);
+    psa_set_key_bits(&priv_attr, bits_arg);
+    psa_set_key_type(&pub_attr, PSA_KEY_TYPE_ML_DSA_PUBLIC_KEY);
+    psa_set_key_bits(&pub_attr, bits_arg);
+
+    TEST_CALLOC(signature, signature_size);
+    TEST_EQUAL(tf_psa_crypto_mldsa_sign_message_with_context(
+                   &priv_attr, seed->x, seed->len,
+                   PSA_ALG_DETERMINISTIC_ML_DSA,
+                   message->x, message->len,
+                   context->x, context->len,
+                   signature, signature_size, &signature_length),
+               expected_status);
+
+    if (expected_status == PSA_SUCCESS) {
+        TEST_MEMORY_COMPARE(signature, signature_length,
+                            expected_signature->x, expected_signature->len);
+        TEST_EQUAL(tf_psa_crypto_mldsa_verify_message_with_context(
+                       &pub_attr, public_key->x, public_key->len,
+                       PSA_ALG_DETERMINISTIC_ML_DSA,
+                       message->x, message->len,
+                       context->x, context->len,
+                       signature, signature_length),
+                   PSA_SUCCESS);
+        /* Mismatched context must fail verification */
+        uint8_t wrong_ctx = (context->len > 0) ?
+                            (uint8_t) (context->x[0] ^ 0xff) : 0x42;
+        TEST_EQUAL(tf_psa_crypto_mldsa_verify_message_with_context(
+                       &pub_attr, public_key->x, public_key->len,
+                       PSA_ALG_DETERMINISTIC_ML_DSA,
+                       message->x, message->len,
+                       &wrong_ctx, 1,
+                       signature, signature_length),
+                   PSA_ERROR_INVALID_SIGNATURE);
+    } else {
+        TEST_LE_U(signature_length, signature_size);
+        TEST_EQUAL(tf_psa_crypto_mldsa_verify_message_with_context(
+                       &pub_attr, public_key->x, public_key->len,
+                       PSA_ALG_DETERMINISTIC_ML_DSA,
+                       message->x, message->len,
+                       context->x, context->len,
+                       signature, signature_size),
+                   expected_status);
+    }
+
+exit:
+    mbedtls_free(signature);
+    psa_reset_key_attributes(&priv_attr);
+    psa_reset_key_attributes(&pub_attr);
+    PSA_DONE();
+}
+/* END_CASE */

@@ -168,6 +168,38 @@ psa_status_t tf_psa_crypto_mldsa_sign_message(
     const uint8_t *message, size_t message_length,
     uint8_t *signature, size_t signature_size, size_t *signature_length);
 
+/** Sign a message using deterministic ML-DSA with a context string.
+ *
+ * \param[in] attributes        The attributes of the key to use.
+ * \param[in] key_buffer        The key buffer (seed or expanded format).
+ * \param key_buffer_size       Size of \p key_buffer in bytes.
+ * \param alg                   #PSA_ALG_DETERMINISTIC_ML_DSA.
+ * \param[in] message           The message to sign.
+ * \param message_length        Size of \p message in bytes.
+ * \param[in] context           The FIPS 204 context string (0 to 255 bytes).
+ * \param context_length        Size of \p context in bytes.
+ * \param[out] signature        Buffer where the signature is written.
+ * \param signature_size        Size of \p signature in bytes.
+ * \param[out] signature_length On success, number of signature bytes written.
+ *
+ * \retval #PSA_SUCCESS         Success.
+ * \retval #PSA_ERROR_NOT_SUPPORTED
+ *         \p alg is not #PSA_ALG_DETERMINISTIC_ML_DSA, or the parameter set is
+ *         not supported.
+ * \retval #PSA_ERROR_INVALID_ARGUMENT
+ *         \p context_length exceeds 255, or \p context is NULL with non-zero
+ *         length.
+ * \retval #PSA_ERROR_BUFFER_TOO_SMALL
+ *         \p signature_size is too small.
+ */
+psa_status_t tf_psa_crypto_mldsa_sign_message_with_context(
+    const psa_key_attributes_t *attributes,
+    const uint8_t *key_buffer, size_t key_buffer_size,
+    psa_algorithm_t alg,
+    const uint8_t *message, size_t message_length,
+    const uint8_t *context, size_t context_length,
+    uint8_t *signature, size_t signature_size, size_t *signature_length);
+
 /** Verify a message using pure-ML-DSA (without pre-hashing).
  *
  * \param[in] attributes        The key attributes.
@@ -197,6 +229,34 @@ psa_status_t tf_psa_crypto_mldsa_verify_message(
     const uint8_t *key_buffer, size_t key_buffer_size,
     psa_algorithm_t alg,
     const uint8_t *message, size_t message_length,
+    const uint8_t *signature, size_t signature_length);
+
+/** Verify the ML-DSA signature of a message with a context string.
+ *
+ * \param[in] attributes        The attributes of the public key to use.
+ * \param[in] key_buffer        The public key buffer.
+ * \param key_buffer_size       Size of \p key_buffer in bytes.
+ * \param alg                   #PSA_ALG_ML_DSA or #PSA_ALG_DETERMINISTIC_ML_DSA.
+ * \param[in] message           The message whose signature is verified.
+ * \param message_length        Size of \p message in bytes.
+ * \param[in] context           The FIPS 204 context string (0 to 255 bytes).
+ * \param context_length        Size of \p context in bytes.
+ * \param[in] signature         The signature to verify.
+ * \param signature_length      Size of \p signature in bytes.
+ *
+ * \retval #PSA_SUCCESS         The signature is valid.
+ * \retval #PSA_ERROR_INVALID_ARGUMENT
+ *         \p context_length exceeds 255, or \p context is NULL with non-zero
+ *         length.
+ * \retval #PSA_ERROR_INVALID_SIGNATURE
+ *         The signature is not valid for this message and context.
+ */
+psa_status_t tf_psa_crypto_mldsa_verify_message_with_context(
+    const psa_key_attributes_t *attributes,
+    const uint8_t *key_buffer, size_t key_buffer_size,
+    psa_algorithm_t alg,
+    const uint8_t *message, size_t message_length,
+    const uint8_t *context, size_t context_length,
     const uint8_t *signature, size_t signature_length);
 
 /** Set up a pure-ML-DSA signature operation.
