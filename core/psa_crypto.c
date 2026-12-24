@@ -3085,9 +3085,67 @@ exit:
 /* Asymmetric cryptography */
 /****************************************************************/
 
-static psa_status_t psa_sign_verify_check_alg(int input_is_message,
-                                              psa_algorithm_t alg)
+static psa_status_t psa_sign_verify_check_context(int input_is_message,
+                                                  psa_algorithm_t alg,
+                                                  size_t context_length)
 {
+    if (!PSA_ALG_IS_SIGN(alg)) {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    if (PSA_ALG_IS_ML_DSA(alg)) {
+        if (!input_is_message ||
+            context_length > TF_PSA_CRYPTO_MLDSA_CONTEXT_MAX_SIZE) {
+            return PSA_ERROR_INVALID_ARGUMENT;
+        }
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_ENABLED)
+        return PSA_SUCCESS;
+#else
+        return PSA_ERROR_NOT_SUPPORTED;
+#endif
+    }
+
+    if (PSA_ALG_IS_RSA_PKCS1V15_SIGN(alg) ||
+        PSA_ALG_IS_RSA_PSS(alg) ||
+        PSA_ALG_IS_ECDSA(alg) ||
+        alg == PSA_ALG_PURE_EDDSA) {
+        return (context_length == 0) ?
+               PSA_SUCCESS : PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    /* RFC 8032 Section 5.1 / 5.2 limits HashEdDSA context strings to 255 bytes. */
+    if (PSA_ALG_IS_HASH_EDDSA(alg)) {
+        if (context_length > 255u) {
+            return PSA_ERROR_INVALID_ARGUMENT;
+        }
+        return (context_length == 0) ?
+               PSA_SUCCESS : PSA_ERROR_NOT_SUPPORTED;
+    }
+
+    return PSA_ERROR_NOT_SUPPORTED;
+}
+
+static psa_status_t psa_sign_verify_check_alg(int input_is_message,
+                                              int with_context_api,
+                                              psa_algorithm_t alg,
+                                              size_t context_length)
+{
+    if (with_context_api) {
+        psa_status_t status = psa_sign_verify_check_context(input_is_message,
+                                                            alg,
+                                                            context_length);
+        if (status != PSA_SUCCESS) {
+            return status;
+        }
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_ENABLED)
+        if (PSA_ALG_IS_ML_DSA(alg)) {
+            return PSA_SUCCESS;
+        }
+#endif
+    } else {
+        (void) context_length;
+    }
+
     if (input_is_message) {
         if (!PSA_ALG_IS_SIGN_MESSAGE(alg)) {
             return PSA_ERROR_INVALID_ARGUMENT;
@@ -3137,9 +3195,12 @@ static psa_status_t psa_sign_verify_check_alg(int input_is_message,
 
 static psa_status_t psa_sign_internal(mbedtls_svc_key_id_t key,
                                       int input_is_message,
+                                      int with_context_api,
                                       psa_algorithm_t alg,
                                       const uint8_t *input,
                                       size_t input_length,
+                                      const uint8_t *context,
+                                      size_t context_length,
                                       uint8_t *signature,
                                       size_t signature_size,
                                       size_t *signature_length)
@@ -3150,7 +3211,8 @@ static psa_status_t psa_sign_internal(mbedtls_svc_key_id_t key,
 
     *signature_length = 0;
 
-    status = psa_sign_verify_check_alg(input_is_message, alg);
+    status = psa_sign_verify_check_alg(input_is_message, with_context_api,
+                                       alg, context_length);
     if (status != PSA_SUCCESS) {
         return status;
     }
@@ -3179,9 +3241,10 @@ static psa_status_t psa_sign_internal(mbedtls_svc_key_id_t key,
     }
 
     if (input_is_message) {
-        status = psa_driver_wrapper_sign_message(
+        status = psa_driver_wrapper_sign_message_with_context(
             &slot->attr, slot->key.data, slot->key.bytes,
             alg, input, input_length,
+            context, context_length,
             signature, signature_size, signature_length);
     } else {
 
@@ -3203,9 +3266,12 @@ exit:
 
 static psa_status_t psa_verify_internal(mbedtls_svc_key_id_t key,
                                         int input_is_message,
+                                        int with_context_api,
                                         psa_algorithm_t alg,
                                         const uint8_t *input,
                                         size_t input_length,
+                                        const uint8_t *context,
+                                        size_t context_length,
                                         const uint8_t *signature,
                                         size_t signature_length)
 {
@@ -3213,7 +3279,8 @@ static psa_status_t psa_verify_internal(mbedtls_svc_key_id_t key,
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot;
 
-    status = psa_sign_verify_check_alg(input_is_message, alg);
+    status = psa_sign_verify_check_alg(input_is_message, with_context_api,
+                                       alg, context_length);
     if (status != PSA_SUCCESS) {
         return status;
     }
@@ -3229,9 +3296,10 @@ static psa_status_t psa_verify_internal(mbedtls_svc_key_id_t key,
     }
 
     if (input_is_message) {
-        status = psa_driver_wrapper_verify_message(
+        status = psa_driver_wrapper_verify_message_with_context(
             &slot->attr, slot->key.data, slot->key.bytes,
             alg, input, input_length,
+            context, context_length,
             signature, signature_length);
     } else {
         status = psa_driver_wrapper_verify_hash(
@@ -3295,8 +3363,8 @@ psa_status_t psa_sign_message(mbedtls_svc_key_id_t key,
 
     LOCAL_INPUT_ALLOC(input_external, input_length, input);
     LOCAL_OUTPUT_ALLOC(signature_external, signature_size, signature);
-    status = psa_sign_internal(key, 1, alg, input, input_length, signature,
-                               signature_size, signature_length);
+    status = psa_sign_internal(key, 1, 0, alg, input, input_length, NULL, 0,
+                               signature, signature_size, signature_length);
 
 #if !defined(MBEDTLS_PSA_ASSUME_EXCLUSIVE_BUFFERS)
 exit:
@@ -3304,6 +3372,64 @@ exit:
     LOCAL_INPUT_FREE(input_external, input);
     LOCAL_OUTPUT_FREE(signature_external, signature);
     return status;
+}
+
+static psa_status_t psa_sign_with_context_common(
+    mbedtls_svc_key_id_t key,
+    int input_is_message,
+    psa_algorithm_t alg,
+    const uint8_t *input_external,
+    size_t input_length,
+    const uint8_t *context_external,
+    size_t context_length,
+    uint8_t *signature_external,
+    size_t signature_size,
+    size_t *signature_length)
+{
+    psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
+    LOCAL_INPUT_DECLARE(input_external, input);
+    LOCAL_INPUT_DECLARE(context_external, context);
+    LOCAL_OUTPUT_DECLARE(signature_external, signature);
+
+    *signature_length = 0;
+
+    if (context_external == NULL && context_length != 0) {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    LOCAL_INPUT_ALLOC(input_external, input_length, input);
+    LOCAL_INPUT_ALLOC(context_external, context_length, context);
+    LOCAL_OUTPUT_ALLOC(signature_external, signature_size, signature);
+    status = psa_sign_internal(key, input_is_message, 1, alg,
+                               input, input_length,
+                               context, context_length,
+                               signature, signature_size, signature_length);
+
+#if !defined(MBEDTLS_PSA_ASSUME_EXCLUSIVE_BUFFERS)
+exit:
+#endif
+    LOCAL_INPUT_FREE(input_external, input);
+    LOCAL_INPUT_FREE(context_external, context);
+    LOCAL_OUTPUT_FREE(signature_external, signature);
+
+    return status;
+}
+
+psa_status_t psa_sign_message_with_context(mbedtls_svc_key_id_t key,
+                                           psa_algorithm_t alg,
+                                           const uint8_t *input_external,
+                                           size_t input_length,
+                                           const uint8_t *context_external,
+                                           size_t context_length,
+                                           uint8_t *signature_external,
+                                           size_t signature_size,
+                                           size_t *signature_length)
+{
+    return psa_sign_with_context_common(key, 1, alg,
+                                        input_external, input_length,
+                                        context_external, context_length,
+                                        signature_external, signature_size,
+                                        signature_length);
 }
 
 psa_status_t psa_verify_message_builtin(
@@ -3353,8 +3479,8 @@ psa_status_t psa_verify_message(mbedtls_svc_key_id_t key,
 
     LOCAL_INPUT_ALLOC(input_external, input_length, input);
     LOCAL_INPUT_ALLOC(signature_external, signature_length, signature);
-    status = psa_verify_internal(key, 1, alg, input, input_length, signature,
-                                 signature_length);
+    status = psa_verify_internal(key, 1, 0, alg, input, input_length, NULL, 0,
+                                 signature, signature_length);
 
 #if !defined(MBEDTLS_PSA_ASSUME_EXCLUSIVE_BUFFERS)
 exit:
@@ -3363,6 +3489,59 @@ exit:
     LOCAL_INPUT_FREE(signature_external, signature);
 
     return status;
+}
+
+static psa_status_t psa_verify_with_context_common(
+    mbedtls_svc_key_id_t key,
+    int input_is_message,
+    psa_algorithm_t alg,
+    const uint8_t *input_external,
+    size_t input_length,
+    const uint8_t *context_external,
+    size_t context_length,
+    const uint8_t *signature_external,
+    size_t signature_length)
+{
+    psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
+    LOCAL_INPUT_DECLARE(input_external, input);
+    LOCAL_INPUT_DECLARE(context_external, context);
+    LOCAL_INPUT_DECLARE(signature_external, signature);
+
+    if (context_external == NULL && context_length != 0) {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    LOCAL_INPUT_ALLOC(input_external, input_length, input);
+    LOCAL_INPUT_ALLOC(context_external, context_length, context);
+    LOCAL_INPUT_ALLOC(signature_external, signature_length, signature);
+    status = psa_verify_internal(key, input_is_message, 1, alg,
+                                 input, input_length,
+                                 context, context_length,
+                                 signature, signature_length);
+
+#if !defined(MBEDTLS_PSA_ASSUME_EXCLUSIVE_BUFFERS)
+exit:
+#endif
+    LOCAL_INPUT_FREE(input_external, input);
+    LOCAL_INPUT_FREE(context_external, context);
+    LOCAL_INPUT_FREE(signature_external, signature);
+
+    return status;
+}
+
+psa_status_t psa_verify_message_with_context(mbedtls_svc_key_id_t key,
+                                             psa_algorithm_t alg,
+                                             const uint8_t *input_external,
+                                             size_t input_length,
+                                             const uint8_t *context_external,
+                                             size_t context_length,
+                                             const uint8_t *signature_external,
+                                             size_t signature_length)
+{
+    return psa_verify_with_context_common(key, 1, alg,
+                                          input_external, input_length,
+                                          context_external, context_length,
+                                          signature_external, signature_length);
 }
 
 psa_status_t psa_sign_hash_builtin(
@@ -3427,8 +3606,8 @@ psa_status_t psa_sign_hash(mbedtls_svc_key_id_t key,
 
     LOCAL_INPUT_ALLOC(hash_external, hash_length, hash);
     LOCAL_OUTPUT_ALLOC(signature_external, signature_size, signature);
-    status = psa_sign_internal(key, 0, alg, hash, hash_length, signature,
-                               signature_size, signature_length);
+    status = psa_sign_internal(key, 0, 0, alg, hash, hash_length, NULL, 0,
+                               signature, signature_size, signature_length);
 
 #if !defined(MBEDTLS_PSA_ASSUME_EXCLUSIVE_BUFFERS)
 exit:
@@ -3437,6 +3616,23 @@ exit:
     LOCAL_OUTPUT_FREE(signature_external, signature);
 
     return status;
+}
+
+psa_status_t psa_sign_hash_with_context(mbedtls_svc_key_id_t key,
+                                        psa_algorithm_t alg,
+                                        const uint8_t *hash_external,
+                                        size_t hash_length,
+                                        const uint8_t *context_external,
+                                        size_t context_length,
+                                        uint8_t *signature_external,
+                                        size_t signature_size,
+                                        size_t *signature_length)
+{
+    return psa_sign_with_context_common(key, 0, alg,
+                                        hash_external, hash_length,
+                                        context_external, context_length,
+                                        signature_external, signature_size,
+                                        signature_length);
 }
 
 psa_status_t psa_verify_hash_builtin(
@@ -3499,7 +3695,7 @@ psa_status_t psa_verify_hash(mbedtls_svc_key_id_t key,
 
     LOCAL_INPUT_ALLOC(hash_external, hash_length, hash);
     LOCAL_INPUT_ALLOC(signature_external, signature_length, signature);
-    status = psa_verify_internal(key, 0, alg, hash, hash_length, signature,
+    status = psa_verify_internal(key, 0, 0, alg, hash, hash_length, NULL, 0, signature,
                                  signature_length);
 
 #if !defined(MBEDTLS_PSA_ASSUME_EXCLUSIVE_BUFFERS)
@@ -3509,6 +3705,21 @@ exit:
     LOCAL_INPUT_FREE(signature_external, signature);
 
     return status;
+}
+
+psa_status_t psa_verify_hash_with_context(mbedtls_svc_key_id_t key,
+                                          psa_algorithm_t alg,
+                                          const uint8_t *hash_external,
+                                          size_t hash_length,
+                                          const uint8_t *context_external,
+                                          size_t context_length,
+                                          const uint8_t *signature_external,
+                                          size_t signature_length)
+{
+    return psa_verify_with_context_common(key, 0, alg,
+                                          hash_external, hash_length,
+                                          context_external, context_length,
+                                          signature_external, signature_length);
 }
 
 psa_status_t psa_asymmetric_encrypt(mbedtls_svc_key_id_t key,
@@ -3709,7 +3920,7 @@ psa_status_t psa_sign_hash_start(
      * all of its members. */
     memset(&operation->ctx, 0, sizeof(operation->ctx));
 
-    status = psa_sign_verify_check_alg(0, alg);
+    status = psa_sign_verify_check_alg(0, 0, alg, 0);
     if (status != PSA_SUCCESS) {
         operation->error_occurred = 1;
         return status;
@@ -3876,7 +4087,7 @@ psa_status_t psa_verify_hash_start(
      * all of its members. */
     memset(&operation->ctx, 0, sizeof(operation->ctx));
 
-    status = psa_sign_verify_check_alg(0, alg);
+    status = psa_sign_verify_check_alg(0, 0, alg, 0);
     if (status != PSA_SUCCESS) {
         operation->error_occurred = 1;
         return status;
