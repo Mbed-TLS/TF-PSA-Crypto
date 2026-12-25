@@ -1,0 +1,6 @@
+Bugfix
+   * Fix the build with Clang 22 and above in C99 mode with -pedantic -Werror,
+     which complained that __COUNTER__ is a C2y extension. Also fix the build
+     in gnu99 mode with -pedantic -Werror, with MinGW-w64 GCC and with recent
+     versions of Clang on Glibc, which complained that _Static_assert is a C11
+     feature. Fixes #877.
