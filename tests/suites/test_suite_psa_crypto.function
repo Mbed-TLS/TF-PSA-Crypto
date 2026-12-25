@@ -11693,3 +11693,104 @@ void ecjpake_size_macros()
               PSA_PAKE_INPUT_MAX_SIZE);
 }
 /* END_CASE */
+
+/* BEGIN_CASE */
+void sign_verify_with_context_api(int key_type_arg,
+                                  int bits_arg,
+                                  data_t *key_data,
+                                  int alg_arg,
+                                  data_t *input_data,
+                                  data_t *context_data,
+                                  int null_context_len,
+                                  data_t *signature_data,
+                                  int is_hash,
+                                  int expected_status_arg)
+{
+    mbedtls_svc_key_id_t key = MBEDTLS_SVC_KEY_ID_INIT;
+    psa_key_type_t key_type = key_type_arg;
+    psa_algorithm_t alg = alg_arg;
+    psa_status_t expected_status = expected_status_arg;
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    uint8_t *signature = NULL;
+    size_t signature_length = 0;
+    const uint8_t *ctx_ptr = (null_context_len > 0) ? NULL : context_data->x;
+    size_t ctx_len = (null_context_len > 0) ?
+                     (size_t) null_context_len : context_data->len;
+
+    PSA_ASSERT(psa_crypto_init());
+
+    psa_key_usage_t usage;
+    if (is_hash) {
+        usage = PSA_KEY_TYPE_IS_PUBLIC_KEY(key_type) ?
+                PSA_KEY_USAGE_VERIFY_HASH :
+                (PSA_KEY_USAGE_SIGN_HASH | PSA_KEY_USAGE_VERIFY_HASH);
+    } else {
+        usage = PSA_KEY_TYPE_IS_PUBLIC_KEY(key_type) ?
+                PSA_KEY_USAGE_VERIFY_MESSAGE :
+                (PSA_KEY_USAGE_SIGN_MESSAGE | PSA_KEY_USAGE_VERIFY_MESSAGE);
+    }
+    psa_set_key_usage_flags(&attributes, usage);
+    psa_set_key_algorithm(&attributes, alg);
+    psa_set_key_type(&attributes, key_type);
+    if (bits_arg > 0) {
+        psa_set_key_bits(&attributes, (size_t) bits_arg);
+    }
+
+    if (key_data->len > 0) {
+        PSA_ASSERT(psa_import_key(&attributes, key_data->x,
+                                  key_data->len, &key));
+    }
+
+    if (PSA_KEY_TYPE_IS_PUBLIC_KEY(key_type)) {
+        psa_status_t st = is_hash ?
+                          psa_verify_hash_with_context(key, alg,
+                                                       input_data->x, input_data->len,
+                                                       ctx_ptr, ctx_len,
+                                                       signature_data->x,
+                                                       signature_data->len) :
+                          psa_verify_message_with_context(key, alg,
+                                                          input_data->x, input_data->len,
+                                                          ctx_ptr, ctx_len,
+                                                          signature_data->x,
+                                                          signature_data->len);
+        TEST_EQUAL(st, expected_status);
+    } else {
+        size_t sig_size = PSA_SIGNATURE_MAX_SIZE;
+        TEST_CALLOC(signature, sig_size);
+        psa_status_t st = is_hash ?
+                          psa_sign_hash_with_context(key, alg,
+                                                     input_data->x, input_data->len,
+                                                     ctx_ptr, ctx_len,
+                                                     signature, sig_size,
+                                                     &signature_length) :
+                          psa_sign_message_with_context(key, alg,
+                                                        input_data->x, input_data->len,
+                                                        ctx_ptr, ctx_len,
+                                                        signature, sig_size,
+                                                        &signature_length);
+        TEST_EQUAL(st, expected_status);
+        if (st == PSA_SUCCESS) {
+            if (signature_data->len > 0) {
+                TEST_MEMORY_COMPARE(signature, signature_length,
+                                    signature_data->x, signature_data->len);
+            }
+            psa_status_t vst = is_hash ?
+                               psa_verify_hash_with_context(key, alg,
+                                                            input_data->x, input_data->len,
+                                                            ctx_ptr, ctx_len,
+                                                            signature, signature_length) :
+                               psa_verify_message_with_context(key, alg,
+                                                               input_data->x, input_data->len,
+                                                               ctx_ptr, ctx_len,
+                                                               signature, signature_length);
+            TEST_EQUAL(vst, PSA_SUCCESS);
+        }
+    }
+
+exit:
+    psa_reset_key_attributes(&attributes);
+    psa_destroy_key(key);
+    mbedtls_free(signature);
+    PSA_DONE();
+}
+/* END_CASE */

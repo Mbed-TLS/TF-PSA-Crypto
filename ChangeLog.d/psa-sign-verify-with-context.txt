@@ -1,0 +1,4 @@
+Features
+   * Add PSA Crypto API 1.4 one-shot context-aware signature functions
+     psa_sign_message_with_context(), psa_verify_message_with_context(),
+     psa_sign_hash_with_context(), and psa_verify_hash_with_context().

@@ -364,11 +364,18 @@ exit:
 static int sign_from_expanded(
     const uint8_t *secret,
     const uint8_t *message, size_t message_length,
+    const uint8_t *context, size_t context_length,
     uint8_t *signature, size_t *signature_length)
 {
-    const uint8_t prefix[2] = { 0, 0 }; // pure ML-DSA with empty context
-    const size_t prefix_length = sizeof(prefix);
+    uint8_t prefix[2 + TF_PSA_CRYPTO_MLDSA_CONTEXT_MAX_SIZE];
+    const size_t prefix_length = 2 + context_length;
     const uint8_t rnd[MLDSA_RNDBYTES] = { 0 };
+
+    prefix[0] = 0; /* pure ML-DSA */
+    prefix[1] = (uint8_t) context_length;
+    if (context_length != 0) {
+        memcpy(prefix + 2, context, context_length);
+    }
 
     return tf_psa_crypto_pqcp_mldsa87_signature_internal(signature,
                                                          signature_length,
@@ -382,6 +389,7 @@ static int sign_from_expanded(
 static psa_status_t sign_from_seed(
     const uint8_t seed[SEED_SIZE],
     const uint8_t *message, size_t message_length,
+    const uint8_t *context, size_t context_length,
     uint8_t *signature, size_t *signature_length)
 {
     uint8_t secret[TF_PSA_CRYPTO_PQCP_MLDSA_EXPANDED_SECRET_MAX_SIZE];
@@ -396,6 +404,7 @@ static psa_status_t sign_from_seed(
 
     ret = sign_from_expanded(secret,
                              message, message_length,
+                             context, context_length,
                              signature, signature_length);
 
 cleanup:
@@ -403,11 +412,12 @@ cleanup:
     return pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
 }
 
-psa_status_t tf_psa_crypto_mldsa_sign_message(
+psa_status_t tf_psa_crypto_mldsa_sign_message_with_context(
     const psa_key_attributes_t *attributes,
     const uint8_t *key_buffer, size_t key_buffer_size,
     psa_algorithm_t alg,
     const uint8_t *message, size_t message_length,
+    const uint8_t *context, size_t context_length,
     uint8_t *signature, size_t signature_size, size_t *signature_length)
 {
     *signature_length = 0;      /* Safe default */
@@ -423,6 +433,11 @@ psa_status_t tf_psa_crypto_mldsa_sign_message(
         /* Other parameter sets are not supported yet. */
         return PSA_ERROR_NOT_SUPPORTED;
     }
+    if (context_length > TF_PSA_CRYPTO_MLDSA_CONTEXT_MAX_SIZE ||
+        (context == NULL && context_length != 0)) {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+
     size_t actual_signature_length = MLDSA87_BYTES;
 
     if (signature_size < actual_signature_length) {
@@ -438,10 +453,12 @@ psa_status_t tf_psa_crypto_mldsa_sign_message(
     if (key_buffer_size == SEED_SIZE) {
         status = sign_from_seed(key_buffer,
                                 message, message_length,
+                                context, context_length,
                                 signature, signature_length);
     } else if (key_buffer_size == SEED_SIZE + MLDSA87_SECRETKEYBYTES) {
         status = pqcp_to_psa_error(sign_from_expanded(key_buffer + SEED_SIZE,
                                                       message, message_length,
+                                                      context, context_length,
                                                       signature, signature_length),
                                    PSA_ERROR_HARDWARE_FAILURE);
     } else {
@@ -456,11 +473,25 @@ psa_status_t tf_psa_crypto_mldsa_sign_message(
     }
 }
 
-psa_status_t tf_psa_crypto_mldsa_verify_message(
+psa_status_t tf_psa_crypto_mldsa_sign_message(
     const psa_key_attributes_t *attributes,
     const uint8_t *key_buffer, size_t key_buffer_size,
     psa_algorithm_t alg,
     const uint8_t *message, size_t message_length,
+    uint8_t *signature, size_t signature_size, size_t *signature_length)
+{
+    return tf_psa_crypto_mldsa_sign_message_with_context(
+        attributes, key_buffer, key_buffer_size, alg,
+        message, message_length, NULL, 0,
+        signature, signature_size, signature_length);
+}
+
+psa_status_t tf_psa_crypto_mldsa_verify_message_with_context(
+    const psa_key_attributes_t *attributes,
+    const uint8_t *key_buffer, size_t key_buffer_size,
+    psa_algorithm_t alg,
+    const uint8_t *message, size_t message_length,
+    const uint8_t *context, size_t context_length,
     const uint8_t *signature, size_t signature_length)
 {
     if (!PSA_ALG_IS_ML_DSA(alg)) {
@@ -477,6 +508,10 @@ psa_status_t tf_psa_crypto_mldsa_verify_message(
     if (key_buffer_size != MLDSA87_PUBLICKEYBYTES) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
+    if (context_length > TF_PSA_CRYPTO_MLDSA_CONTEXT_MAX_SIZE ||
+        (context == NULL && context_length != 0)) {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
 
     if (signature_length != MLDSA87_BYTES) {
         return PSA_ERROR_INVALID_SIGNATURE;
@@ -489,7 +524,7 @@ psa_status_t tf_psa_crypto_mldsa_verify_message(
 
     int ret = tf_psa_crypto_pqcp_mldsa87_verify(signature, signature_length,
                                                 message, message_length,
-                                                NULL, 0,
+                                                context, context_length,
                                                 key_buffer);
 
     psa_status_t alloc_status = tf_psa_crypto_pqcp_alloc_done();
@@ -498,6 +533,19 @@ psa_status_t tf_psa_crypto_mldsa_verify_message(
     } else {
         return pqcp_to_psa_error(ret, PSA_ERROR_INVALID_SIGNATURE);
     }
+}
+
+psa_status_t tf_psa_crypto_mldsa_verify_message(
+    const psa_key_attributes_t *attributes,
+    const uint8_t *key_buffer, size_t key_buffer_size,
+    psa_algorithm_t alg,
+    const uint8_t *message, size_t message_length,
+    const uint8_t *signature, size_t signature_length)
+{
+    return tf_psa_crypto_mldsa_verify_message_with_context(
+        attributes, key_buffer, key_buffer_size, alg,
+        message, message_length, NULL, 0,
+        signature, signature_length);
 }
 
 static psa_status_t setup(

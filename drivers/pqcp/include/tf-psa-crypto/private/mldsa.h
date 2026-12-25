@@ -97,4 +97,7 @@
      0u)
 #define PSA_MLDSA_SIGNATURE_MAX_SIZE (PSA_MLDSA_SIGNATURE_SIZE(87))
 
+/** Maximum FIPS 204 context string length in bytes. */
+#define TF_PSA_CRYPTO_MLDSA_CONTEXT_MAX_SIZE 255u
+
 #endif /* tf-psa-crypto/private/mldsa.h */

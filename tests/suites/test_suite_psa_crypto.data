@@ -8060,3 +8060,54 @@ ecc_conversion_functions:MBEDTLS_ECP_DP_NONE:0:0
 
 ECP group ID <-> PSA family - Wrong values
 ecc_conversion_functions_fail
+
+PSA sign_message_with_context: ECDSA empty context succeeds
+depends_on:PSA_WANT_KEY_TYPE_ECC_KEY_PAIR_IMPORT:PSA_WANT_ECC_SECP_R1_256:PSA_WANT_ALG_ECDSA:PSA_WANT_ALG_SHA_256
+sign_verify_with_context_api:PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1):256:"49c9a8c18c4b885638c431cf1df1c994131609b580d4fd43a0cab17db2f13eee":PSA_ALG_ECDSA(PSA_ALG_SHA_256):"616263":"":0:"":0:PSA_SUCCESS
+
+PSA sign_message_with_context: ECDSA non-empty context invalid argument
+depends_on:PSA_WANT_KEY_TYPE_ECC_KEY_PAIR_IMPORT:PSA_WANT_ECC_SECP_R1_256:PSA_WANT_ALG_ECDSA:PSA_WANT_ALG_SHA_256
+sign_verify_with_context_api:PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1):256:"49c9a8c18c4b885638c431cf1df1c994131609b580d4fd43a0cab17db2f13eee":PSA_ALG_ECDSA(PSA_ALG_SHA_256):"616263":"74657374":0:"":0:PSA_ERROR_INVALID_ARGUMENT
+
+PSA sign_hash_with_context: ECDSA empty context succeeds
+depends_on:PSA_WANT_KEY_TYPE_ECC_KEY_PAIR_IMPORT:PSA_WANT_ECC_SECP_R1_256:PSA_WANT_ALG_ECDSA:PSA_WANT_ALG_SHA_256
+sign_verify_with_context_api:PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1):256:"49c9a8c18c4b885638c431cf1df1c994131609b580d4fd43a0cab17db2f13eee":PSA_ALG_ECDSA(PSA_ALG_SHA_256):"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad":"":0:"":1:PSA_SUCCESS
+
+PSA sign_hash_with_context: ECDSA non-empty context invalid argument
+depends_on:PSA_WANT_KEY_TYPE_ECC_KEY_PAIR_IMPORT:PSA_WANT_ECC_SECP_R1_256:PSA_WANT_ALG_ECDSA:PSA_WANT_ALG_SHA_256
+sign_verify_with_context_api:PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1):256:"49c9a8c18c4b885638c431cf1df1c994131609b580d4fd43a0cab17db2f13eee":PSA_ALG_ECDSA(PSA_ALG_SHA_256):"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad":"74657374":0:"":1:PSA_ERROR_INVALID_ARGUMENT
+
+PSA verify_message_with_context: RSA-PSS non-empty context invalid argument
+sign_verify_with_context_api:PSA_KEY_TYPE_RSA_PUBLIC_KEY:0:"":PSA_ALG_RSA_PSS(PSA_ALG_SHA_256):"616263":"74657374":0:"":0:PSA_ERROR_INVALID_ARGUMENT
+
+PSA verify_message_with_context: PureEdDSA non-empty context invalid argument
+sign_verify_with_context_api:PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_TWISTED_EDWARDS):0:"":PSA_ALG_PURE_EDDSA:"616263":"74657374":0:"":0:PSA_ERROR_INVALID_ARGUMENT
+
+PSA verify_message_with_context: non-sign algorithm invalid argument
+sign_verify_with_context_api:PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1):0:"":PSA_ALG_SHA_256:"616263":"74657374":0:"":0:PSA_ERROR_INVALID_ARGUMENT
+
+PSA verify_message_with_context: NULL context non-zero length rejected
+sign_verify_with_context_api:PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_SECP_R1):0:"":PSA_ALG_ECDSA(PSA_ALG_SHA_256):"616263":"":4:"":0:PSA_ERROR_INVALID_ARGUMENT
+
+PSA verify_message_with_context: HashEdDSA non-empty context not supported
+sign_verify_with_context_api:PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_TWISTED_EDWARDS):0:"":PSA_ALG_ED25519PH:"616263":"74657374":0:"":0:PSA_ERROR_NOT_SUPPORTED
+
+PSA verify_hash_with_context: HashEdDSA non-empty context not supported
+sign_verify_with_context_api:PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_TWISTED_EDWARDS):0:"":PSA_ALG_ED25519PH:"616263":"74657374":0:"":1:PSA_ERROR_NOT_SUPPORTED
+
+PSA verify_message_with_context: HashEdDSA 256-byte context invalid argument
+sign_verify_with_context_api:PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_TWISTED_EDWARDS):0:"":PSA_ALG_ED25519PH:"616263":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":0:"":0:PSA_ERROR_INVALID_ARGUMENT
+
+PSA verify_message_with_context: EdDSA-ctx unimplemented alg not supported
+sign_verify_with_context_api:PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_TWISTED_EDWARDS):0:"":0x06000a00:"616263":"74657374":0:"":0:PSA_ERROR_NOT_SUPPORTED
+
+PSA verify_message_with_context: ML-DSA disabled returns not supported
+depends_on:!TF_PSA_CRYPTO_PQCP_MLDSA_ENABLED
+sign_verify_with_context_api:PSA_KEY_TYPE_ML_DSA_PUBLIC_KEY:0:"":0x06004400:"616263":"74657374":0:"":0:PSA_ERROR_NOT_SUPPORTED
+
+PSA verify_message_with_context: EdDSA-ctx empty context not supported
+sign_verify_with_context_api:PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_TWISTED_EDWARDS):0:"":0x06000a00:"616263":"":0:"":0:PSA_ERROR_NOT_SUPPORTED
+
+PSA verify_message_with_context: ML-DSA disabled empty context not supported
+depends_on:!TF_PSA_CRYPTO_PQCP_MLDSA_ENABLED
+sign_verify_with_context_api:PSA_KEY_TYPE_ML_DSA_PUBLIC_KEY:0:"":0x06004400:"616263":"":0:"":0:PSA_ERROR_NOT_SUPPORTED
