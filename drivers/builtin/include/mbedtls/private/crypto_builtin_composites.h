@@ -82,7 +82,7 @@ typedef struct {
     psa_algorithm_t MBEDTLS_PRIVATE(alg);
     psa_key_type_t MBEDTLS_PRIVATE(key_type);
 
-    unsigned int MBEDTLS_PRIVATE(is_encrypt) : 1;
+    uint8_t MBEDTLS_PRIVATE(is_encrypt);
 
     uint8_t MBEDTLS_PRIVATE(tag_length);
 

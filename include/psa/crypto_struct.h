@@ -133,8 +133,8 @@ struct psa_cipher_operation_s {
      * any driver (i.e. none of the driver contexts are active). */
     unsigned int MBEDTLS_PRIVATE(id);
 
-    unsigned int MBEDTLS_PRIVATE(iv_required) : 1;
-    unsigned int MBEDTLS_PRIVATE(iv_set) : 1;
+    uint8_t MBEDTLS_PRIVATE(iv_required);
+    uint8_t MBEDTLS_PRIVATE(iv_set);
 
     uint8_t MBEDTLS_PRIVATE(default_iv_length);
 
@@ -169,7 +169,7 @@ struct psa_mac_operation_s {
      * any driver (i.e. none of the driver contexts are active). */
     unsigned int MBEDTLS_PRIVATE(id);
     uint8_t MBEDTLS_PRIVATE(mac_size);
-    unsigned int MBEDTLS_PRIVATE(is_sign) : 1;
+    uint8_t MBEDTLS_PRIVATE(is_sign);
     psa_driver_mac_context_t MBEDTLS_PRIVATE(ctx);
 #endif
 };
