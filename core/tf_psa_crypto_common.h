@@ -442,6 +442,18 @@ static inline void mbedtls_xor_no_simd(unsigned char *r,
 /* _Static_assert is a keyword since C11 */
 #define MBEDTLS_STATIC_ASSERT(expr, msg)    _Static_assert(expr, msg)
 
+#elif (defined(__clang__) || \
+    (defined(MBEDTLS_COMPILER_IS_GCC) && MBEDTLS_GCC_VERSION >= 40800)) && \
+    !defined(__cplusplus)
+/* GCC and Clang accept _Static_assert before C11, as an extension, and
+ * __extension__ keeps -pedantic quiet about it. In strict C99 mode, some
+ * versions of Glibc define _Static_assert as a macro in <sys/cdefs.h>,
+ * which works too, but doesn't show the message, and which GCC before 4.8
+ * flags with -Wredundant-decls. GCC before 4.8 uses one of the variants
+ * below.
+ */
+#define MBEDTLS_STATIC_ASSERT(expr, msg)    __extension__ _Static_assert(expr, msg)
+
 #elif defined(static_assert) && !defined(__STRICT_ANSI__)
 /* If static_assert is defined as a macro, presumably from <assert.h>
  * included above, then trust that it is what we expect.
