@@ -13,6 +13,15 @@
 //#include "pqcp-config.h"
 #include "wrap_mldsa_native.h"
 
+#if defined(TF_PSA_CRYPTO_PQCP_BUFFER_ALLOC)
+/* By default, TF_PSA_CRYPTO_PQCP_ALLOC_BUFFER_SIZE expands to
+ * MLD_TOTAL_ALLOC_87. Including mldsa_native.c undefines MLD_TOTAL_ALLOC_87
+ * at the end of each inclusion. Save the size before the first inclusion
+ * so every parameter set can use it.
+ */
+enum { pqcp_alloc_buffer_size = TF_PSA_CRYPTO_PQCP_ALLOC_BUFFER_SIZE };
+#endif
+
 /* The mldsa-native code comes with SHAKE (FIPS 202) implementation,
  * which it uses by default. We turn the default around and have
  * mldsa-native use our own SHAKE (via the PSA driver wrapper layer)
