@@ -39,9 +39,19 @@
  */
 MBEDTLS_STATIC_ASSERT(MLDSA87_BYTES == PSA_MLDSA_SIGNATURE_SIZE(87),
                       "PSA and mldsa-native disagree on the ML-DSA-87 signature size");
+MBEDTLS_STATIC_ASSERT(MLDSA87_PUBLICKEYBYTES == TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(87),
+                      "PSA and mldsa-native disagree on the ML-DSA-87 public key size");
 
 /* For now, hard-coded value for MLDSA-87 */
 #define TF_PSA_CRYPTO_PQCP_MLDSA_EXPANDED_SECRET_MAX_SIZE MLDSA87_SECRETKEYBYTES
+
+static int mldsa_parameter_set_supported(size_t bits)
+{
+    return bits == 87;
+}
+
+#define MLDSA_CALL(bits, operation, ...) \
+    ((bits) == 87 ? tf_psa_crypto_pqcp_mldsa87_##operation(__VA_ARGS__) : MLD_ERR_INVALID_ARG)
 
 static psa_status_t pqcp_to_psa_error(int ret)
 {
@@ -92,14 +102,14 @@ psa_status_t tf_psa_crypto_mldsa_expand_private_key(
     if (standard_key_length != SEED_SIZE) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
-    if (bits != 87) {
+    if (!mldsa_parameter_set_supported(bits)) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
 
-    if (custom_key_size < SEED_SIZE + MLDSA87_SECRETKEYBYTES) {
+    if (custom_key_size < TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_SIZE(bits)) {
         return PSA_ERROR_BUFFER_TOO_SMALL;
     }
-    size_t output_length = SEED_SIZE + MLDSA87_SECRETKEYBYTES;
+    size_t output_length = TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_SIZE(bits);
 
     psa_status_t status = tf_psa_crypto_pqcp_alloc_start();
     if (status != PSA_SUCCESS) {
@@ -110,10 +120,10 @@ psa_status_t tf_psa_crypto_mldsa_expand_private_key(
     uint8_t tf_psa_crypto_pqcp_mldsa_public_key[TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_MAX_SIZE];
 #endif
 
-    int ret = tf_psa_crypto_pqcp_mldsa87_keypair_internal(
-        tf_psa_crypto_pqcp_mldsa_public_key,
-        custom_key + SEED_SIZE,
-        standard_key);
+    int ret = MLDSA_CALL(bits, keypair_internal,
+                         tf_psa_crypto_pqcp_mldsa_public_key,
+                         custom_key + SEED_SIZE,
+                         standard_key);
 
     status = tf_psa_crypto_pqcp_alloc_done();
     if (status == PSA_SUCCESS) {
@@ -145,12 +155,12 @@ static psa_status_t seed_to_public_key(
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
-    if (bits != 87) {
+    if (!mldsa_parameter_set_supported(bits)) {
         /* Other parameter sets are not supported yet. */
         return PSA_ERROR_NOT_SUPPORTED;
     }
 
-    size_t public_key_length = MLDSA87_PUBLICKEYBYTES;
+    size_t public_key_length = TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(bits);
     if (data_size < public_key_length) {
         return PSA_ERROR_BUFFER_TOO_SMALL;
     }
@@ -162,9 +172,7 @@ static psa_status_t seed_to_public_key(
     /* Beyond this point, we must go through the cleanup code. */
     uint8_t secret[TF_PSA_CRYPTO_PQCP_MLDSA_EXPANDED_SECRET_MAX_SIZE];
 
-    int ret = tf_psa_crypto_pqcp_mldsa87_keypair_internal(data,
-                                                          secret,
-                                                          key_buffer);
+    int ret = MLDSA_CALL(bits, keypair_internal, data, secret, key_buffer);
     if (ret != 0) {
         goto cleanup;
     }
@@ -186,18 +194,18 @@ static psa_status_t export_public_from_expanded(
     const uint8_t *key_buffer, size_t key_buffer_size,
     uint8_t *data, size_t data_size, size_t *data_length)
 {
-    if (bits != 87) {
+    if (!mldsa_parameter_set_supported(bits)) {
         /* Other parameter sets are not supported yet. */
         return PSA_ERROR_NOT_SUPPORTED;
     }
 
-    if (key_buffer_size != SEED_SIZE + MLDSA87_SECRETKEYBYTES) {
+    if (key_buffer_size != TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_SIZE(bits)) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
     const uint8_t *sk = key_buffer + SEED_SIZE;
 
-    size_t public_key_length = MLDSA87_PUBLICKEYBYTES;
+    size_t public_key_length = TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(bits);
     if (data_size < public_key_length) {
         return PSA_ERROR_BUFFER_TOO_SMALL;
     }
@@ -207,7 +215,7 @@ static psa_status_t export_public_from_expanded(
         return status;
     }
 
-    int ret = tf_psa_crypto_pqcp_mldsa87_pk_from_sk(data, sk);
+    int ret = MLDSA_CALL(bits, pk_from_sk, data, sk);
     status = pqcp_to_psa_error(ret);
     if (status == PSA_SUCCESS) {
         *data_length = public_key_length;
@@ -255,7 +263,8 @@ psa_status_t tf_psa_crypto_mldsa_generate_key_custom(
     if (psa_get_key_type(attributes) != PSA_KEY_TYPE_ML_DSA_KEY_PAIR) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
-    if (psa_get_key_bits(attributes) != 87) {
+    size_t bits = psa_get_key_bits(attributes);
+    if (!mldsa_parameter_set_supported(bits)) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
 
@@ -268,7 +277,7 @@ psa_status_t tf_psa_crypto_mldsa_generate_key_custom(
     }
     (void) custom_data;
 
-    size_t prv_len = SEED_SIZE + (expand ? MLDSA87_SECRETKEYBYTES : 0);
+    size_t prv_len = expand ? TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_SIZE(bits) : SEED_SIZE;
     if (key_buffer_size < prv_len) {
         return PSA_ERROR_BUFFER_TOO_SMALL;
     }
@@ -295,10 +304,10 @@ psa_status_t tf_psa_crypto_mldsa_generate_key_custom(
 #endif
 
     uint8_t *expanded_private_key = key_buffer + SEED_SIZE;
-    int ret = tf_psa_crypto_pqcp_mldsa87_keypair_internal(
-        tf_psa_crypto_pqcp_mldsa_public_key,
-        expanded_private_key,
-        key_buffer);
+    int ret = MLDSA_CALL(bits, keypair_internal,
+                         tf_psa_crypto_pqcp_mldsa_public_key,
+                         expanded_private_key,
+                         key_buffer);
 
     status = tf_psa_crypto_pqcp_alloc_done();
     if (status != PSA_SUCCESS) {
@@ -319,6 +328,7 @@ exit:
 
 
 static int sign_from_expanded(
+    size_t bits,
     const uint8_t *secret,
     const uint8_t *message, size_t message_length,
     uint8_t *signature)
@@ -327,15 +337,12 @@ static int sign_from_expanded(
     const size_t prefix_length = sizeof(prefix);
     const uint8_t rnd[MLDSA_RNDBYTES] = { 0 };
 
-    return tf_psa_crypto_pqcp_mldsa87_signature_internal(signature,
-                                                         message, message_length,
-                                                         prefix, prefix_length,
-                                                         rnd,
-                                                         secret,
-                                                         0);
+    return MLDSA_CALL(bits, signature_internal,
+                      signature, message, message_length, prefix, prefix_length, rnd, secret, 0);
 }
 
 static psa_status_t sign_from_seed(
+    size_t bits,
     const uint8_t seed[SEED_SIZE],
     const uint8_t *message, size_t message_length,
     uint8_t *signature)
@@ -343,16 +350,12 @@ static psa_status_t sign_from_seed(
     uint8_t secret[TF_PSA_CRYPTO_PQCP_MLDSA_EXPANDED_SECRET_MAX_SIZE];
     uint8_t public[TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_MAX_SIZE];
 
-    int ret = tf_psa_crypto_pqcp_mldsa87_keypair_internal(public,
-                                                          secret,
-                                                          seed);
+    int ret = MLDSA_CALL(bits, keypair_internal, public, secret, seed);
     if (ret != 0) {
         goto cleanup;
     }
 
-    ret = sign_from_expanded(secret,
-                             message, message_length,
-                             signature);
+    ret = sign_from_expanded(bits, secret, message, message_length, signature);
 
 cleanup:
     mbedtls_platform_zeroize(secret, sizeof(secret));
@@ -375,11 +378,11 @@ psa_status_t tf_psa_crypto_mldsa_sign_message(
     if (psa_get_key_type(attributes) != PSA_KEY_TYPE_ML_DSA_KEY_PAIR) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
-    if (psa_get_key_bits(attributes) != 87) {
-        /* Other parameter sets are not supported yet. */
+    size_t bits = psa_get_key_bits(attributes);
+    if (!mldsa_parameter_set_supported(bits)) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
-    size_t actual_signature_length = MLDSA87_BYTES;
+    size_t actual_signature_length = PSA_MLDSA_SIGNATURE_SIZE(bits);
 
     if (signature_size < actual_signature_length) {
         return PSA_ERROR_BUFFER_TOO_SMALL;
@@ -392,13 +395,10 @@ psa_status_t tf_psa_crypto_mldsa_sign_message(
     /* Beyond this point, we must go through the cleanup code. */
 
     if (key_buffer_size == SEED_SIZE) {
-        status = sign_from_seed(key_buffer,
-                                message, message_length,
-                                signature);
-    } else if (key_buffer_size == SEED_SIZE + MLDSA87_SECRETKEYBYTES) {
-        status = pqcp_to_psa_error(sign_from_expanded(key_buffer + SEED_SIZE,
-                                                      message, message_length,
-                                                      signature));
+        status = sign_from_seed(bits, key_buffer, message, message_length, signature);
+    } else if (key_buffer_size == TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_SIZE(bits)) {
+        status = pqcp_to_psa_error(sign_from_expanded(
+            bits, key_buffer + SEED_SIZE, message, message_length, signature));
     } else {
         status = PSA_ERROR_INVALID_ARGUMENT;
     }
@@ -427,15 +427,15 @@ psa_status_t tf_psa_crypto_mldsa_verify_message(
     if (psa_get_key_type(attributes) != PSA_KEY_TYPE_ML_DSA_PUBLIC_KEY) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
-    if (psa_get_key_bits(attributes) != 87) {
-        /* Other parameter sets are not supported yet. */
+    size_t bits = psa_get_key_bits(attributes);
+    if (!mldsa_parameter_set_supported(bits)) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
-    if (key_buffer_size != MLDSA87_PUBLICKEYBYTES) {
+    if (key_buffer_size != TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(bits)) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
-    if (signature_length != MLDSA87_BYTES) {
+    if (signature_length != PSA_MLDSA_SIGNATURE_SIZE(bits)) {
         return PSA_ERROR_INVALID_SIGNATURE;
     }
 
@@ -444,10 +444,8 @@ psa_status_t tf_psa_crypto_mldsa_verify_message(
         return status;
     }
 
-    int ret = tf_psa_crypto_pqcp_mldsa87_verify(signature,
-                                                message, message_length,
-                                                NULL, 0,
-                                                key_buffer);
+    int ret = MLDSA_CALL(bits, verify,
+                         signature, message, message_length, NULL, 0, key_buffer);
 
     psa_status_t alloc_status = tf_psa_crypto_pqcp_alloc_done();
     if (alloc_status != PSA_SUCCESS) {
@@ -464,11 +462,11 @@ static psa_status_t setup(
 {
     memset(operation, 0, sizeof(*operation));
 
-    if (psa_get_key_bits(attributes) != 87) {
-        /* Other parameter sets are not supported yet. */
+    size_t bits = psa_get_key_bits(attributes);
+    if (!mldsa_parameter_set_supported(bits)) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
-    operation->parameter_set = (uint8_t) psa_get_key_bits(attributes);
+    operation->parameter_set = (uint8_t) bits;
 
     switch (alg) {
         case PSA_ALG_DETERMINISTIC_ML_DSA:
@@ -529,9 +527,10 @@ psa_status_t tf_psa_crypto_mldsa_sign_setup(
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
+    size_t bits = operation->parameter_set;
     if (key_buffer_size == SEED_SIZE) {
         /* We'll expand the key below */
-    } else if (key_buffer_size == SEED_SIZE + MLDSA87_SECRETKEYBYTES) {
+    } else if (key_buffer_size == TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_SIZE(bits)) {
         start_pure(&operation->shake, key_buffer + JOINED_TR_OFFSET);
         return PSA_SUCCESS;
     } else {
@@ -557,22 +556,21 @@ psa_status_t tf_psa_crypto_mldsa_sign_setup(
      * key on the heap because they are very big (multiple kB) on the scale
      * of embedded devices.
      */
-    size_t public_key_length = MLDSA87_PUBLICKEYBYTES;
+    size_t public_key_length = TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(bits);
     uint8_t *public_key = mbedtls_calloc(1, public_key_length);
     if (public_key == NULL) {
         status = PSA_ERROR_INSUFFICIENT_MEMORY;
         goto cleanup;
     }
-    operation->key = mbedtls_calloc(1, MLDSA87_SECRETKEYBYTES);
+    size_t secret_key_length = TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_SIZE(bits) - SEED_SIZE;
+    operation->key = mbedtls_calloc(1, secret_key_length);
     if (operation->key == NULL) {
         status = PSA_ERROR_INSUFFICIENT_MEMORY;
         goto cleanup;
     }
-    operation->key_length = MLDSA87_SECRETKEYBYTES;
+    operation->key_length = secret_key_length;
 
-    int ret = tf_psa_crypto_pqcp_mldsa87_keypair_internal(public_key,
-                                                          operation->key,
-                                                          key_buffer);
+    int ret = MLDSA_CALL(bits, keypair_internal, public_key, operation->key, key_buffer);
     if (ret != 0) {
         status = pqcp_to_psa_error(ret);
         goto cleanup;
@@ -609,7 +607,8 @@ psa_status_t tf_psa_crypto_mldsa_verify_setup(
     if (psa_get_key_type(attributes) != PSA_KEY_TYPE_ML_DSA_PUBLIC_KEY) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
-    if (key_buffer_size != MLDSA87_PUBLICKEYBYTES) {
+    size_t bits = operation->parameter_set;
+    if (key_buffer_size != TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(bits)) {
         /* Technically setup() doesn't care about the public key size, only
          * finish() will care. But it's easier for users to debug a wrong-key
          * problem if we complain as soon as the problem is noticeable. */
@@ -638,10 +637,11 @@ psa_status_t tf_psa_crypto_mldsa_sign_finish(
 {
     *signature_length = 0;
 
-    if (operation->parameter_set != 87) {
+    size_t bits = operation->parameter_set;
+    if (!mldsa_parameter_set_supported(bits)) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
-    size_t actual_signature_length = MLDSA87_BYTES;
+    size_t actual_signature_length = PSA_MLDSA_SIGNATURE_SIZE(bits);
     if (signature_size < actual_signature_length) {
         return PSA_ERROR_BUFFER_TOO_SMALL;
     }
@@ -652,11 +652,12 @@ psa_status_t tf_psa_crypto_mldsa_sign_finish(
          * operation structure. This is a performance/memory trade-off:
          * we could instead re-expand the private key from the seed
          * in \p key_buffer here. */
-        if (operation->key_length != MLDSA87_SECRETKEYBYTES) {
+        size_t secret_key_length = TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_SIZE(bits) - SEED_SIZE;
+        if (operation->key_length != secret_key_length) {
             return PSA_ERROR_BAD_STATE;
         }
         private_key = operation->key;
-    } else if (key_buffer_size == SEED_SIZE + MLDSA87_SECRETKEYBYTES) {
+    } else if (key_buffer_size == TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_SIZE(bits)) {
         private_key = key_buffer + SEED_SIZE;
     } else {
         return PSA_ERROR_INVALID_ARGUMENT;
@@ -679,11 +680,11 @@ psa_status_t tf_psa_crypto_mldsa_sign_finish(
     uint8_t rnd[MLDSA_RNDBYTES];
     memset(rnd, 0, sizeof(rnd));
 
-    int ret = tf_psa_crypto_pqcp_mldsa87_signature_internal(
-        signature,
-        mu, sizeof(mu),
-        NULL, 0, rnd,
-        private_key, 1);
+    int ret = MLDSA_CALL(bits, signature_internal,
+                         signature,
+                         mu, sizeof(mu),
+                         NULL, 0, rnd,
+                         private_key, 1);
 
     status = tf_psa_crypto_pqcp_alloc_done();
     psa_status_t abort_status = tf_psa_crypto_mldsa_abort(operation);
@@ -706,13 +707,14 @@ psa_status_t tf_psa_crypto_mldsa_verify_finish(
     const uint8_t *key_buffer, size_t key_buffer_size,
     const uint8_t *signature, size_t signature_length)
 {
-    if (operation->parameter_set != 87) {
+    size_t bits = operation->parameter_set;
+    if (!mldsa_parameter_set_supported(bits)) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
-    if (key_buffer_size != MLDSA87_PUBLICKEYBYTES) {
+    if (key_buffer_size != TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(bits)) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
-    if (signature_length != MLDSA87_BYTES) {
+    if (signature_length != PSA_MLDSA_SIGNATURE_SIZE(bits)) {
         return PSA_ERROR_INVALID_SIGNATURE;
     }
 
@@ -730,11 +732,11 @@ psa_status_t tf_psa_crypto_mldsa_verify_finish(
     tf_psa_crypto_pqcp_shake256_squeeze(mu, sizeof(mu), &operation->shake);
     tf_psa_crypto_pqcp_shake256_release(&operation->shake);
 
-    int ret = tf_psa_crypto_pqcp_mldsa87_verify_internal(
-        signature,
-        mu, sizeof(mu),
-        NULL, 0,
-        key_buffer, 1);
+    int ret = MLDSA_CALL(bits, verify_internal,
+                         signature,
+                         mu, sizeof(mu),
+                         NULL, 0,
+                         key_buffer, 1);
 
     status = tf_psa_crypto_pqcp_alloc_done();
     psa_status_t abort_status = tf_psa_crypto_mldsa_abort(operation);
