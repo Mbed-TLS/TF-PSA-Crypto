@@ -3104,6 +3104,11 @@ static psa_status_t psa_sign_verify_check_alg(int input_is_message,
                                               psa_algorithm_t alg)
 {
     if (input_is_message) {
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_ENABLED)
+        if (PSA_ALG_IS_ML_DSA(alg)) {
+            return PSA_SUCCESS;
+        }
+#endif
         if (!PSA_ALG_IS_SIGN_MESSAGE(alg)) {
             return PSA_ERROR_INVALID_ARGUMENT;
         }
