@@ -37,21 +37,72 @@
  * So we define our own macros in public headers, and check that the
  * values match.
  */
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_44_ENABLED)
+MBEDTLS_STATIC_ASSERT(MLDSA44_BYTES == PSA_MLDSA_SIGNATURE_SIZE(44),
+                      "PSA and mldsa-native disagree on the ML-DSA-44 signature size");
+MBEDTLS_STATIC_ASSERT(MLDSA44_PUBLICKEYBYTES == TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(44),
+                      "PSA and mldsa-native disagree on the ML-DSA-44 public key size");
+#endif
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_65_ENABLED)
+MBEDTLS_STATIC_ASSERT(MLDSA65_BYTES == PSA_MLDSA_SIGNATURE_SIZE(65),
+                      "PSA and mldsa-native disagree on the ML-DSA-65 signature size");
+MBEDTLS_STATIC_ASSERT(MLDSA65_PUBLICKEYBYTES == TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(65),
+                      "PSA and mldsa-native disagree on the ML-DSA-65 public key size");
+#endif
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_87_ENABLED)
 MBEDTLS_STATIC_ASSERT(MLDSA87_BYTES == PSA_MLDSA_SIGNATURE_SIZE(87),
                       "PSA and mldsa-native disagree on the ML-DSA-87 signature size");
 MBEDTLS_STATIC_ASSERT(MLDSA87_PUBLICKEYBYTES == TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(87),
                       "PSA and mldsa-native disagree on the ML-DSA-87 public key size");
+#endif
 
 /* For now, hard-coded value for MLDSA-87 */
 #define TF_PSA_CRYPTO_PQCP_MLDSA_EXPANDED_SECRET_MAX_SIZE MLDSA87_SECRETKEYBYTES
 
 static int mldsa_parameter_set_supported(size_t bits)
 {
-    return bits == 87;
+    switch (bits) {
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_44_ENABLED)
+        case 44:
+#endif
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_65_ENABLED)
+        case 65:
+#endif
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_87_ENABLED)
+        case 87:
+#endif
+            return 1;
+        default:
+            return 0;
+    }
 }
 
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_44_ENABLED)
+#define MLDSA_CALL_44(bits, operation, ...) \
+    (bits) == 44 ? tf_psa_crypto_pqcp_mldsa44_##operation(__VA_ARGS__) :
+#else
+#define MLDSA_CALL_44(bits, operation, ...)
+#endif
+
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_65_ENABLED)
+#define MLDSA_CALL_65(bits, operation, ...) \
+    (bits) == 65 ? tf_psa_crypto_pqcp_mldsa65_##operation(__VA_ARGS__) :
+#else
+#define MLDSA_CALL_65(bits, operation, ...)
+#endif
+
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_87_ENABLED)
+#define MLDSA_CALL_87(bits, operation, ...) \
+    (bits) == 87 ? tf_psa_crypto_pqcp_mldsa87_##operation(__VA_ARGS__) :
+#else
+#define MLDSA_CALL_87(bits, operation, ...)
+#endif
+
 #define MLDSA_CALL(bits, operation, ...) \
-    ((bits) == 87 ? tf_psa_crypto_pqcp_mldsa87_##operation(__VA_ARGS__) : MLD_ERR_INVALID_ARG)
+    (MLDSA_CALL_44(bits, operation, __VA_ARGS__) \
+     MLDSA_CALL_65(bits, operation, __VA_ARGS__) \
+     MLDSA_CALL_87(bits, operation, __VA_ARGS__) \
+     MLD_ERR_INVALID_ARG)
 
 static psa_status_t pqcp_to_psa_error(int ret)
 {

@@ -93,6 +93,18 @@ enum { pqcp_alloc_buffer_size = TF_PSA_CRYPTO_PQCP_ALLOC_BUFFER_SIZE };
 #  define MLD_CONFIG_MULTILEVEL_NO_SHARED
 #endif
 
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_44_ENABLED)
+#  define MLD_CONFIG_PARAMETER_SET 44
+#  include "mldsa_native.c"
+#  undef MLD_CONFIG_PARAMETER_SET
+#endif
+
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_65_ENABLED)
+#  define MLD_CONFIG_PARAMETER_SET 65
+#  include "mldsa_native.c"
+#  undef MLD_CONFIG_PARAMETER_SET
+#endif
+
 #if defined(__GNUC__)
 #  pragma GCC diagnostic pop
 #endif

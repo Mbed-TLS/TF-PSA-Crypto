@@ -342,22 +342,37 @@ static int psa_is_dh_key_size_valid(size_t bits)
  * the representation size of the ML-DSA public key.
  * Infer the parameter set from the representation size
  * if *bits is set to zero.
- *
- * Only ML-DSA-87 is supported.
  */
 #if defined(PSA_WANT_KEY_TYPE_ML_DSA_PUBLIC_KEY)
 static psa_status_t psa_validate_ml_dsa_public_key_bits(size_t data_length,
                                                         size_t *bits)
 {
+    size_t inferred_bits;
+    switch (data_length) {
+#if defined(PSA_WANT_ML_DSA_44)
+        case PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(44):
+            inferred_bits = 44;
+            break;
+#endif
+#if defined(PSA_WANT_ML_DSA_65)
+        case PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(65):
+            inferred_bits = 65;
+            break;
+#endif
 #if defined(PSA_WANT_ML_DSA_87)
-    if (data_length == PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(87)) {
-        if (*bits == 0) {
-            *bits = 87;
-        }
-        return *bits == 87 ? PSA_SUCCESS : PSA_ERROR_INVALID_ARGUMENT;
+        case PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(87):
+            inferred_bits = 87;
+            break;
+#endif
+        default:
+            return PSA_ERROR_NOT_SUPPORTED;
     }
-#endif /* defined(PSA_WANT_ML_DSA_87) */
-    return PSA_ERROR_NOT_SUPPORTED;
+
+    if (*bits != 0 && *bits != inferred_bits) {
+        return PSA_ERROR_INVALID_ARGUMENT;
+    }
+    *bits = inferred_bits;
+    return PSA_SUCCESS;
 }
 #endif /* defined(PSA_WANT_KEY_TYPE_ML_DSA_PUBLIC_KEY) */
 

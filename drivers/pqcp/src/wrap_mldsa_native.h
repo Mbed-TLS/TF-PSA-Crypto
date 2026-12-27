@@ -32,6 +32,20 @@
 #  undef MLD_CONFIG_PARAMETER_SET
 #endif
 
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_44_ENABLED)
+#  undef MLD_H
+#  define MLD_CONFIG_PARAMETER_SET 44
+#  include "mldsa_native.h"
+#  undef MLD_CONFIG_PARAMETER_SET
+#endif
+
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_65_ENABLED)
+#  undef MLD_H
+#  define MLD_CONFIG_PARAMETER_SET 65
+#  include "mldsa_native.h"
+#  undef MLD_CONFIG_PARAMETER_SET
+#endif
+
 #if defined(TF_PSA_CRYPTO_PQCP_OWN_SHAKE)
 /* To implement multipart sign/verify (and later randomized signature),
  * our MLDSA driver needs SHAKE256. When mldsa-native uses its own SHAKE
