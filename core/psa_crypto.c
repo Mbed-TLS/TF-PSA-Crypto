@@ -350,28 +350,30 @@ static psa_status_t psa_validate_ml_dsa_public_key_bits(size_t data_length,
     size_t inferred_bits;
     switch (data_length) {
 #if defined(PSA_WANT_ML_DSA_44)
-        case PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(44):
-            inferred_bits = 44;
+        case PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(128):
+            inferred_bits = 128;
             break;
 #endif
 #if defined(PSA_WANT_ML_DSA_65)
-        case PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(65):
-            inferred_bits = 65;
+        case PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(192):
+            inferred_bits = 192;
             break;
 #endif
 #if defined(PSA_WANT_ML_DSA_87)
-        case PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(87):
-            inferred_bits = 87;
+        case PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(256):
+            inferred_bits = 256;
             break;
 #endif
         default:
             return PSA_ERROR_NOT_SUPPORTED;
     }
 
-    if (*bits != 0 && *bits != inferred_bits) {
+    if (*bits != 0 && PSA_VENDOR_ML_DSA_NORMALIZE_KEY_BITS(*bits) != inferred_bits) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
-    *bits = inferred_bits;
+    if (*bits == 0) {
+        *bits = inferred_bits;
+    }
     return PSA_SUCCESS;
 }
 #endif /* defined(PSA_WANT_KEY_TYPE_ML_DSA_PUBLIC_KEY) */

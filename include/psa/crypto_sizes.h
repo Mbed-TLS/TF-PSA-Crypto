@@ -259,11 +259,11 @@
 /* The largest supported parameter set for ML-DSA.
  * This is a vendor-specific macro. */
 #if defined(PSA_WANT_ML_DSA_87)
-#define PSA_VENDOR_ML_DSA_MAX_KEY_BITS 87u
+#define PSA_VENDOR_ML_DSA_MAX_KEY_BITS 256u
 #elif defined(PSA_WANT_ML_DSA_65)
-#define PSA_VENDOR_ML_DSA_MAX_KEY_BITS 65u
+#define PSA_VENDOR_ML_DSA_MAX_KEY_BITS 192u
 #elif defined(PSA_WANT_ML_DSA_44)
-#define PSA_VENDOR_ML_DSA_MAX_KEY_BITS 44u
+#define PSA_VENDOR_ML_DSA_MAX_KEY_BITS 128u
 #else
 #define PSA_VENDOR_ML_DSA_MAX_KEY_BITS 0u
 #endif
@@ -835,11 +835,14 @@
 #define PSA_KEY_EXPORT_FFDH_PUBLIC_KEY_MAX_SIZE(key_bits)   \
     (PSA_BITS_TO_BYTES(key_bits))
 
+/* Accept the original ML-DSA-87 value during the transition. */
+#define PSA_VENDOR_ML_DSA_NORMALIZE_KEY_BITS(bits) ((bits) == 87 ? 256 : (bits))
+
 /* Size, in bytes, of the export encoding of an ML-DSA public key. */
-#define PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(key_bits)   \
-    ((key_bits) == 87 ? 2592u : \
-     (key_bits) == 65 ? 1952u : \
-     (key_bits) == 44 ? 1312u : 0u)
+#define PSA_KEY_EXPORT_ML_DSA_PUBLIC_KEY_SIZE(key_bits)              \
+    (PSA_VENDOR_ML_DSA_NORMALIZE_KEY_BITS(key_bits) == 256 ? 2592u : \
+     (key_bits) == 192 ? 1952u :                                     \
+     (key_bits) == 128 ? 1312u : 0u)
 
 /* Maximum size, in bytes, of the export encoding of an ML-DSA
  * public key.

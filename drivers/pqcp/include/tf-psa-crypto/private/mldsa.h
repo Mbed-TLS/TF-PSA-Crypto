@@ -37,6 +37,10 @@
 #define PSA_KEY_TYPE_ML_DSA_KEY_PAIR    \
     TF_PSA_CRYPTO_PSA_KEY_TYPE_ML_DSA_KEY_PAIR
 
+/* Driver callers may pass PSA key bits or a parameter-set identifier. */
+#define TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(bits)                 \
+    ((bits) == 128 ? 44 : (bits) == 192 ? 65 : (bits) == 256 ? 87 : (bits))
+
 /** The size of an ML-DSA key pair in the PSA representation,
  * which is just the seed.
  */
@@ -46,15 +50,15 @@
  * the concatenation of the 32-byte seed with the standard ML-DSA
  * expanded key format.
  *
- * \param bits  The ML-DSA parameter set (44, 65 or 87).
+ * \param bits  The ML-DSA parameter set or PSA key bits.
  * \return      The size of the join key representation in bytes.
  *              Unpecified if \p bits is not supported.
  */
-#define TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_SIZE(bits)      \
-    (32u +                                                          \
-     ((bits) == 44 ? 2560u :                                        \
-      (bits) == 65 ? 4032u :                                        \
-      (bits) == 87 ? 4896u :                                        \
+#define TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_SIZE(bits)     \
+    (32u +                                                         \
+     (TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(bits) == 44 ? 2560u : \
+      TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(bits) == 65 ? 4032u : \
+      TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(bits) == 87 ? 4896u : \
       0u))
 
 /** The maximum size of an ML-DSA key pair in the joined representation. */
@@ -63,14 +67,14 @@
 
 /** The size of an ML-DSA public key.
  *
- * \param bits  The ML-DSA parameter set (44, 65 or 87).
+ * \param bits  The ML-DSA parameter set or PSA key bits.
  * \return      The size of the public key in bytes.
  *              Unpecified if \p bits is not supported.
  */
-#define TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(bits)              \
-    ((bits) == 44 ? 1312u :                                         \
-     (bits) == 65 ? 1952u :                                         \
-     (bits) == 87 ? 2592u :                                         \
+#define TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(bits)            \
+    (TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(bits) == 44 ? 1312u : \
+     TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(bits) == 65 ? 1952u : \
+     TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(bits) == 87 ? 2592u : \
      0u)
 
 /** The maximum size of an ML-DSA public key. */
@@ -90,10 +94,10 @@
     ((alg) == PSA_ALG_DETERMINISTIC_ML_DSA || \
      (alg) == PSA_ALG_ML_DSA)
 
-#define PSA_MLDSA_SIGNATURE_SIZE(bits)          \
-    ((bits) == 44 ? 2420u :                     \
-     (bits) == 65 ? 3309u :                     \
-     (bits) == 87 ? 4627u :                     \
+#define PSA_MLDSA_SIGNATURE_SIZE(bits)                            \
+    (TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(bits) == 44 ? 2420u : \
+     TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(bits) == 65 ? 3309u : \
+     TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(bits) == 87 ? 4627u : \
      0u)
 #define PSA_MLDSA_SIGNATURE_MAX_SIZE (PSA_MLDSA_SIGNATURE_SIZE(87))
 

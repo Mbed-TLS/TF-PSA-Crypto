@@ -291,13 +291,12 @@ psa_status_t tf_psa_crypto_mldsa_export_public_key(
         return PSA_ERROR_NOT_SUPPORTED;
     }
 
+    size_t bits = TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(psa_get_key_bits(attributes));
     if (key_buffer_size == SEED_SIZE) {
-        return seed_to_public_key(psa_get_key_bits(attributes),
-                                  key_buffer, key_buffer_size,
+        return seed_to_public_key(bits, key_buffer, key_buffer_size,
                                   data, data_size, data_length);
     } else {
-        return export_public_from_expanded(psa_get_key_bits(attributes),
-                                           key_buffer, key_buffer_size,
+        return export_public_from_expanded(bits, key_buffer, key_buffer_size,
                                            data, data_size, data_length);
     }
 }
@@ -314,7 +313,7 @@ psa_status_t tf_psa_crypto_mldsa_generate_key_custom(
     if (psa_get_key_type(attributes) != PSA_KEY_TYPE_ML_DSA_KEY_PAIR) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
-    size_t bits = psa_get_key_bits(attributes);
+    size_t bits = TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(psa_get_key_bits(attributes));
     if (!mldsa_parameter_set_supported(bits)) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
@@ -429,7 +428,7 @@ psa_status_t tf_psa_crypto_mldsa_sign_message(
     if (psa_get_key_type(attributes) != PSA_KEY_TYPE_ML_DSA_KEY_PAIR) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
-    size_t bits = psa_get_key_bits(attributes);
+    size_t bits = TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(psa_get_key_bits(attributes));
     if (!mldsa_parameter_set_supported(bits)) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
@@ -478,7 +477,7 @@ psa_status_t tf_psa_crypto_mldsa_verify_message(
     if (psa_get_key_type(attributes) != PSA_KEY_TYPE_ML_DSA_PUBLIC_KEY) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
-    size_t bits = psa_get_key_bits(attributes);
+    size_t bits = TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(psa_get_key_bits(attributes));
     if (!mldsa_parameter_set_supported(bits)) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
@@ -513,7 +512,7 @@ static psa_status_t setup(
 {
     memset(operation, 0, sizeof(*operation));
 
-    size_t bits = psa_get_key_bits(attributes);
+    size_t bits = TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(psa_get_key_bits(attributes));
     if (!mldsa_parameter_set_supported(bits)) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
