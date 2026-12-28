@@ -24,10 +24,7 @@
 #define TF_PSA_CRYPTO_PQCP_MLDSA_65_ENABLED
 #endif
 
-/* The ML-DSA-87 backend currently supplies shared code for all parameter sets.
- * Build it even when only ML-DSA-44 or ML-DSA-65 is requested.
- */
-#if defined(PSA_WANT_ML_DSA_87) || defined(PSA_WANT_ML_DSA_44) || defined(PSA_WANT_ML_DSA_65)
+#if defined(PSA_WANT_ML_DSA_87)
 #define TF_PSA_CRYPTO_PQCP_MLDSA_87_ENABLED
 #endif
 #endif

@@ -26,12 +26,6 @@
  * tf_psa_crypto_pqcp_mldsa87_keypair_internal().
  * */
 
-#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_87_ENABLED)
-#  define MLD_CONFIG_PARAMETER_SET 87
-#  include "mldsa_native.h"
-#  undef MLD_CONFIG_PARAMETER_SET
-#endif
-
 #if defined(TF_PSA_CRYPTO_PQCP_MLDSA_44_ENABLED)
 #  undef MLD_H
 #  define MLD_CONFIG_PARAMETER_SET 44
@@ -42,6 +36,13 @@
 #if defined(TF_PSA_CRYPTO_PQCP_MLDSA_65_ENABLED)
 #  undef MLD_H
 #  define MLD_CONFIG_PARAMETER_SET 65
+#  include "mldsa_native.h"
+#  undef MLD_CONFIG_PARAMETER_SET
+#endif
+
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_87_ENABLED)
+#  undef MLD_H
+#  define MLD_CONFIG_PARAMETER_SET 87
 #  include "mldsa_native.h"
 #  undef MLD_CONFIG_PARAMETER_SET
 #endif

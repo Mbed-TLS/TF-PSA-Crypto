@@ -595,7 +595,9 @@
 #endif
 
 #if defined(TF_PSA_CRYPTO_PQCP_MLDSA_ENABLED)
-#if !defined(TF_PSA_CRYPTO_PQCP_MLDSA_87_ENABLED)
+#if !defined(TF_PSA_CRYPTO_PQCP_MLDSA_44_ENABLED) && \
+    !defined(TF_PSA_CRYPTO_PQCP_MLDSA_65_ENABLED) && \
+    !defined(TF_PSA_CRYPTO_PQCP_MLDSA_87_ENABLED)
 #error "TF_PSA_CRYPTO_PQCP_MLDSA_ENABLED is enabled, but no MLDSA parameter set"
 #endif
 #endif

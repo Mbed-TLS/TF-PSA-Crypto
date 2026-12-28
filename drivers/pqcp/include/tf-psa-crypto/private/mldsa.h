@@ -63,7 +63,7 @@
 
 /** The maximum size of an ML-DSA key pair in the joined representation. */
 #define TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_MAX_SIZE    \
-    TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_SIZE(87)
+    TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_SIZE(PSA_VENDOR_ML_DSA_MAX_KEY_BITS)
 
 /** The size of an ML-DSA public key.
  *
@@ -79,7 +79,7 @@
 
 /** The maximum size of an ML-DSA public key. */
 #define TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_MAX_SIZE    \
-    TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(87)
+    TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_KEY_SIZE(PSA_VENDOR_ML_DSA_MAX_KEY_BITS)
 
 /** Hedged pure ML-DSA (without pre-hashing). */
 #define PSA_ALG_ML_DSA ((psa_algorithm_t) 0x06004400)
@@ -99,6 +99,6 @@
      TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(bits) == 65 ? 3309u : \
      TF_PSA_CRYPTO_PQCP_MLDSA_PARAMETER_SET(bits) == 87 ? 4627u : \
      0u)
-#define PSA_MLDSA_SIGNATURE_MAX_SIZE (PSA_MLDSA_SIGNATURE_SIZE(87))
+#define PSA_MLDSA_SIGNATURE_MAX_SIZE (PSA_MLDSA_SIGNATURE_SIZE(PSA_VENDOR_ML_DSA_MAX_KEY_BITS))
 
 #endif /* tf-psa-crypto/private/mldsa.h */

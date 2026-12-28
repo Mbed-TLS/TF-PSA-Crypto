@@ -56,8 +56,8 @@ MBEDTLS_STATIC_ASSERT(MLDSA87_PUBLICKEYBYTES == TF_PSA_CRYPTO_PQCP_MLDSA_PUBLIC_
                       "PSA and mldsa-native disagree on the ML-DSA-87 public key size");
 #endif
 
-/* For now, hard-coded value for MLDSA-87 */
-#define TF_PSA_CRYPTO_PQCP_MLDSA_EXPANDED_SECRET_MAX_SIZE MLDSA87_SECRETKEYBYTES
+#define TF_PSA_CRYPTO_PQCP_MLDSA_EXPANDED_SECRET_MAX_SIZE \
+    (TF_PSA_CRYPTO_PQCP_MLDSA_JOINED_PRIVATE_KEY_MAX_SIZE - SEED_SIZE)
 
 static int mldsa_parameter_set_supported(size_t bits)
 {

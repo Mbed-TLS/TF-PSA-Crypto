@@ -14,10 +14,10 @@
 #include "wrap_mldsa_native.h"
 
 #if defined(TF_PSA_CRYPTO_PQCP_BUFFER_ALLOC)
-/* By default, TF_PSA_CRYPTO_PQCP_ALLOC_BUFFER_SIZE expands to
- * MLD_TOTAL_ALLOC_87. Including mldsa_native.c undefines MLD_TOTAL_ALLOC_87
- * at the end of each inclusion. Save the size before the first inclusion
- * so every parameter set can use it.
+/* The default TF_PSA_CRYPTO_PQCP_ALLOC_BUFFER_SIZE expands to the
+ * MLD_TOTAL_ALLOC_* macro for the largest enabled parameter set.
+ * Including mldsa_native.c undefines those macros. Save the size before
+ * the first inclusion so every parameter set can use it.
  */
 enum { pqcp_alloc_buffer_size = TF_PSA_CRYPTO_PQCP_ALLOC_BUFFER_SIZE };
 #endif
@@ -84,25 +84,34 @@ enum { pqcp_alloc_buffer_size = TF_PSA_CRYPTO_PQCP_ALLOC_BUFFER_SIZE };
  * tf_psa_crypto_pqcp_mldsa87_keypair_internal().
  * */
 
-#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_87_ENABLED)
-#  define MLD_CONFIG_PARAMETER_SET 87
-#  include "mldsa_native.c"
-#  undef MLD_CONFIG_PARAMETER_SET
-/* Don't include the shared code in subsequent inclusions of mldsa_native.c */
-#  undef MLD_CONFIG_MULTILEVEL_WITH_SHARED
-#  define MLD_CONFIG_MULTILEVEL_NO_SHARED
-#endif
-
 #if defined(TF_PSA_CRYPTO_PQCP_MLDSA_44_ENABLED)
 #  define MLD_CONFIG_PARAMETER_SET 44
 #  include "mldsa_native.c"
 #  undef MLD_CONFIG_PARAMETER_SET
+#  if defined(MLD_CONFIG_MULTILEVEL_WITH_SHARED)
+#    undef MLD_CONFIG_MULTILEVEL_WITH_SHARED
+#    define MLD_CONFIG_MULTILEVEL_NO_SHARED
+#  endif
 #endif
 
 #if defined(TF_PSA_CRYPTO_PQCP_MLDSA_65_ENABLED)
 #  define MLD_CONFIG_PARAMETER_SET 65
 #  include "mldsa_native.c"
 #  undef MLD_CONFIG_PARAMETER_SET
+#  if defined(MLD_CONFIG_MULTILEVEL_WITH_SHARED)
+#    undef MLD_CONFIG_MULTILEVEL_WITH_SHARED
+#    define MLD_CONFIG_MULTILEVEL_NO_SHARED
+#  endif
+#endif
+
+#if defined(TF_PSA_CRYPTO_PQCP_MLDSA_87_ENABLED)
+#  define MLD_CONFIG_PARAMETER_SET 87
+#  include "mldsa_native.c"
+#  undef MLD_CONFIG_PARAMETER_SET
+#  if defined(MLD_CONFIG_MULTILEVEL_WITH_SHARED)
+#    undef MLD_CONFIG_MULTILEVEL_WITH_SHARED
+#    define MLD_CONFIG_MULTILEVEL_NO_SHARED
+#  endif
 #endif
 
 #if defined(__GNUC__)
