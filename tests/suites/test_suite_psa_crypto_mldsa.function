@@ -1683,7 +1683,26 @@ void sign_verify_with_context(int bits_arg,
                        &wrong_ctx, 1,
                        signature, signature_length),
                    PSA_ERROR_INVALID_SIGNATURE);
+        /* NULL context with non-zero length must be rejected */
+        TEST_EQUAL(tf_psa_crypto_mldsa_verify_message_with_context(
+                       &pub_attr, public_key->x, public_key->len,
+                       PSA_ALG_DETERMINISTIC_ML_DSA,
+                       message->x, message->len,
+                       NULL, 1,
+                       signature, signature_length),
+                   PSA_ERROR_INVALID_ARGUMENT);
+        size_t null_ctx_sig_len = SIZE_MAX;
+        TEST_EQUAL(tf_psa_crypto_mldsa_sign_message_with_context(
+                       &priv_attr, seed->x, seed->len,
+                       PSA_ALG_DETERMINISTIC_ML_DSA,
+                       message->x, message->len,
+                       NULL, 1,
+                       signature, signature_size, &null_ctx_sig_len),
+                   PSA_ERROR_INVALID_ARGUMENT);
+        /* Check that the reported length is non-risky even on failure */
+        TEST_LE_U(null_ctx_sig_len, signature_size);
     } else {
+        /* Check that the reported length is non-risky even on failure */
         TEST_LE_U(signature_length, signature_size);
         TEST_EQUAL(tf_psa_crypto_mldsa_verify_message_with_context(
                        &pub_attr, public_key->x, public_key->len,
