@@ -11,6 +11,7 @@
 #include <psa/crypto.h>
 #include "psa_crypto_mldsa.h"
 #include "wrap_mldsa_native.h"
+#include "pqcp_shake_status.h"
 #include <mbedtls/platform_util.h>
 #include <mbedtls/platform.h>
 
@@ -144,7 +145,12 @@ psa_status_t tf_psa_crypto_mldsa_expand_private_key(
     }
     size_t output_length = SEED_SIZE + MLDSA87_SECRETKEYBYTES;
 
-    psa_status_t status = tf_psa_crypto_pqcp_alloc_start();
+    uint32_t shake_mark;
+    psa_status_t status = tf_psa_crypto_pqcp_shake_start(&shake_mark);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+    status = tf_psa_crypto_pqcp_alloc_start();
     if (status != PSA_SUCCESS) {
         return status;
     }
@@ -162,6 +168,7 @@ psa_status_t tf_psa_crypto_mldsa_expand_private_key(
     if (status == PSA_SUCCESS) {
         status = pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
     }
+    status = tf_psa_crypto_pqcp_shake_check(shake_mark, status);
     if (status == PSA_SUCCESS) {
         /* This function is guaranteed to support
          * custom_key == standard_key, but no other overlap. */
@@ -198,7 +205,12 @@ static psa_status_t seed_to_public_key(
         return PSA_ERROR_BUFFER_TOO_SMALL;
     }
 
-    psa_status_t status = tf_psa_crypto_pqcp_alloc_start();
+    uint32_t shake_mark;
+    psa_status_t status = tf_psa_crypto_pqcp_shake_start(&shake_mark);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+    status = tf_psa_crypto_pqcp_alloc_start();
     if (status != PSA_SUCCESS) {
         return status;
     }
@@ -208,20 +220,16 @@ static psa_status_t seed_to_public_key(
     int ret = tf_psa_crypto_pqcp_mldsa87_keypair_internal(data,
                                                           secret,
                                                           key_buffer);
-    if (ret != 0) {
-        goto cleanup;
-    }
-    ret = 0;
-    *data_length = public_key_length;
-
-cleanup:
     status = tf_psa_crypto_pqcp_alloc_done();
     mbedtls_platform_zeroize(secret, sizeof(secret));
-    if (status != PSA_SUCCESS) {
-        return status;
-    } else {
-        return pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+    if (status == PSA_SUCCESS) {
+        status = pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
     }
+    status = tf_psa_crypto_pqcp_shake_check(shake_mark, status);
+    if (status == PSA_SUCCESS) {
+        *data_length = public_key_length;
+    }
+    return status;
 }
 
 static psa_status_t export_public_from_expanded(
@@ -245,13 +253,19 @@ static psa_status_t export_public_from_expanded(
         return PSA_ERROR_BUFFER_TOO_SMALL;
     }
 
-    psa_status_t status = tf_psa_crypto_pqcp_alloc_start();
+    uint32_t shake_mark;
+    psa_status_t status = tf_psa_crypto_pqcp_shake_start(&shake_mark);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+    status = tf_psa_crypto_pqcp_alloc_start();
     if (status != PSA_SUCCESS) {
         return status;
     }
 
     int ret = tf_psa_crypto_pqcp_mldsa87_pk_from_sk(data, sk);
     status = pqcp_to_psa_error(ret, PSA_ERROR_INVALID_ARGUMENT);
+    status = tf_psa_crypto_pqcp_shake_check(shake_mark, status);
     if (status == PSA_SUCCESS) {
         *data_length = public_key_length;
     }
@@ -327,6 +341,11 @@ psa_status_t tf_psa_crypto_mldsa_generate_key_custom(
         goto exit;
     }
 
+    uint32_t shake_mark;
+    status = tf_psa_crypto_pqcp_shake_start(&shake_mark);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
     status = tf_psa_crypto_pqcp_alloc_start();
     if (status != PSA_SUCCESS) {
         return status;
@@ -348,6 +367,7 @@ psa_status_t tf_psa_crypto_mldsa_generate_key_custom(
         return status;
     }
     status = pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+    status = tf_psa_crypto_pqcp_shake_check(shake_mark, status);
     if (status != PSA_SUCCESS) {
         return status;
     }
@@ -429,7 +449,12 @@ psa_status_t tf_psa_crypto_mldsa_sign_message(
         return PSA_ERROR_BUFFER_TOO_SMALL;
     }
 
-    psa_status_t status = tf_psa_crypto_pqcp_alloc_start();
+    uint32_t shake_mark;
+    psa_status_t status = tf_psa_crypto_pqcp_shake_start(&shake_mark);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+    status = tf_psa_crypto_pqcp_alloc_start();
     if (status != PSA_SUCCESS) {
         return status;
     }
@@ -446,6 +471,14 @@ psa_status_t tf_psa_crypto_mldsa_sign_message(
                                    PSA_ERROR_HARDWARE_FAILURE);
     } else {
         status = PSA_ERROR_INVALID_ARGUMENT;
+    }
+
+    status = tf_psa_crypto_pqcp_shake_check(shake_mark, status);
+    if (status != PSA_SUCCESS) {
+        /* A signature calculated with a wrong hash may leak information
+         * about the private key. */
+        mbedtls_platform_zeroize(signature, actual_signature_length);
+        *signature_length = 0;
     }
 
     psa_status_t alloc_status = tf_psa_crypto_pqcp_alloc_done();
@@ -482,7 +515,12 @@ psa_status_t tf_psa_crypto_mldsa_verify_message(
         return PSA_ERROR_INVALID_SIGNATURE;
     }
 
-    psa_status_t status = tf_psa_crypto_pqcp_alloc_start();
+    uint32_t shake_mark;
+    psa_status_t status = tf_psa_crypto_pqcp_shake_start(&shake_mark);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+    status = tf_psa_crypto_pqcp_alloc_start();
     if (status != PSA_SUCCESS) {
         return status;
     }
@@ -496,7 +534,8 @@ psa_status_t tf_psa_crypto_mldsa_verify_message(
     if (alloc_status != PSA_SUCCESS) {
         return alloc_status;
     } else {
-        return pqcp_to_psa_error(ret, PSA_ERROR_INVALID_SIGNATURE);
+        return tf_psa_crypto_pqcp_shake_check(
+            shake_mark, pqcp_to_psa_error(ret, PSA_ERROR_INVALID_SIGNATURE));
     }
 }
 
@@ -572,11 +611,17 @@ psa_status_t tf_psa_crypto_mldsa_sign_setup(
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
+    uint32_t shake_mark;
+    status = tf_psa_crypto_pqcp_shake_start(&shake_mark);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
     if (key_buffer_size == SEED_SIZE) {
         /* We'll expand the key below */
     } else if (key_buffer_size == SEED_SIZE + MLDSA87_SECRETKEYBYTES) {
         start_pure(&operation->shake, key_buffer + JOINED_TR_OFFSET);
-        return PSA_SUCCESS;
+        return tf_psa_crypto_pqcp_shake_check(shake_mark, PSA_SUCCESS);
     } else {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
@@ -624,6 +669,7 @@ psa_status_t tf_psa_crypto_mldsa_sign_setup(
     start_pure(&operation->shake, operation->key + SK_TR_OFFSET);
 
 cleanup:
+    status = tf_psa_crypto_pqcp_shake_check(shake_mark, status);
     mbedtls_free(public_key);
     psa_status_t alloc_status = tf_psa_crypto_pqcp_alloc_done();
     if (status != PSA_SUCCESS || alloc_status != PSA_SUCCESS) {
@@ -659,19 +705,30 @@ psa_status_t tf_psa_crypto_mldsa_verify_setup(
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
+    uint32_t shake_mark;
+    status = tf_psa_crypto_pqcp_shake_start(&shake_mark);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
     uint8_t tr[MLDSA_TRBYTES];
     hash_public_key(&operation->shake, key_buffer, key_buffer_size, tr);
     start_pure(&operation->shake, tr);
 
-    return PSA_SUCCESS;
+    return tf_psa_crypto_pqcp_shake_check(shake_mark, PSA_SUCCESS);
 }
 
 psa_status_t tf_psa_crypto_mldsa_update(
     tf_psa_crypto_mldsa_operation_t *operation,
     const uint8_t *input, size_t input_length)
 {
+    uint32_t shake_mark;
+    psa_status_t status = tf_psa_crypto_pqcp_shake_start(&shake_mark);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
     mld_shake256_absorb(&operation->shake, input, input_length);
-    return PSA_SUCCESS;
+    return tf_psa_crypto_pqcp_shake_check(shake_mark, PSA_SUCCESS);
 }
 
 psa_status_t tf_psa_crypto_mldsa_sign_finish(
@@ -704,7 +761,12 @@ psa_status_t tf_psa_crypto_mldsa_sign_finish(
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
-    psa_status_t status = tf_psa_crypto_pqcp_alloc_start();
+    uint32_t shake_mark;
+    psa_status_t status = tf_psa_crypto_pqcp_shake_start(&shake_mark);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+    status = tf_psa_crypto_pqcp_alloc_start();
     if (status != PSA_SUCCESS) {
         return status;
     }
@@ -727,6 +789,15 @@ psa_status_t tf_psa_crypto_mldsa_sign_finish(
         NULL, 0, rnd,
         private_key, 1);
 
+    psa_status_t sign_status = tf_psa_crypto_pqcp_shake_check(
+        shake_mark, pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE));
+    if (sign_status != PSA_SUCCESS) {
+        /* A signature calculated with a wrong hash may leak information
+         * about the private key. */
+        mbedtls_platform_zeroize(signature, MLDSA87_BYTES);
+        *signature_length = 0;
+    }
+
     status = tf_psa_crypto_pqcp_alloc_done();
     psa_status_t abort_status = tf_psa_crypto_mldsa_abort(operation);
 
@@ -736,7 +807,7 @@ psa_status_t tf_psa_crypto_mldsa_sign_finish(
     if (abort_status != PSA_SUCCESS) {
         return abort_status;
     }
-    return pqcp_to_psa_error(ret, PSA_ERROR_HARDWARE_FAILURE);
+    return sign_status;
 }
 
 psa_status_t tf_psa_crypto_mldsa_verify_finish(
@@ -754,7 +825,12 @@ psa_status_t tf_psa_crypto_mldsa_verify_finish(
         return PSA_ERROR_INVALID_SIGNATURE;
     }
 
-    psa_status_t status = tf_psa_crypto_pqcp_alloc_start();
+    uint32_t shake_mark;
+    psa_status_t status = tf_psa_crypto_pqcp_shake_start(&shake_mark);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+    status = tf_psa_crypto_pqcp_alloc_start();
     if (status != PSA_SUCCESS) {
         return status;
     }
@@ -774,6 +850,9 @@ psa_status_t tf_psa_crypto_mldsa_verify_finish(
         NULL, 0,
         key_buffer, 1);
 
+    psa_status_t verify_status = tf_psa_crypto_pqcp_shake_check(
+        shake_mark, pqcp_to_psa_error(ret, PSA_ERROR_INVALID_SIGNATURE));
+
     status = tf_psa_crypto_pqcp_alloc_done();
     psa_status_t abort_status = tf_psa_crypto_mldsa_abort(operation);
 
@@ -783,7 +862,7 @@ psa_status_t tf_psa_crypto_mldsa_verify_finish(
     if (abort_status != PSA_SUCCESS) {
         return abort_status;
     }
-    return pqcp_to_psa_error(ret, PSA_ERROR_INVALID_SIGNATURE);
+    return verify_status;
 }
 
 psa_status_t tf_psa_crypto_mldsa_abort(
