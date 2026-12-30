@@ -9,8 +9,10 @@
 
 #include <tf-psa-crypto/build_info.h>
 #include <psa_crypto_driver_wrappers.h>
+#include "pqcp_shake_status.h"
 
 #include <stdint.h>
+#include <string.h>
 
 #if !defined(TF_PSA_CRYPTO_PQCP_OWN_SHAKE)
 
@@ -28,11 +30,12 @@
  *
  * Our built-in SHAKE cannot fail (unless the requested SHAKE variant is
  * disabled at compile time, but that is detected at compile time above).
- * So we just ignore the return code from SHAKE calls.
+ * However, a third-party SHAKE driver can fail. When that happens, record
+ * the failure, and let the ML-DSA entry points check for it.
  *
- * However, a third-party SHAKE driver could in principle fail.
- *
- * https://github.com/Mbed-TLS/TF-PSA-Crypto/issues/744
+ * mldsa-native keeps going after a failure. Give it all-bits-zero output,
+ * so that it doesn't use uninitialized memory, and so that the loops that
+ * sample by rejection terminate.
  */
 
 /* At the time of writing, mldsa-native expects this header to define
@@ -40,18 +43,46 @@
 #define SHAKE128_RATE 168
 #define SHAKE256_RATE 136
 
+static inline void tf_psa_crypto_pqcp_shake_setup(psa_xof_operation_t *state,
+                                                  psa_algorithm_t alg)
+{
+    memset(state, 0, sizeof(*state));
+    psa_status_t status = psa_driver_wrapper_xof_setup(state, alg);
+    if (status != PSA_SUCCESS) {
+        tf_psa_crypto_pqcp_shake_failed(status);
+    }
+}
+
+static inline void tf_psa_crypto_pqcp_shake_update(psa_xof_operation_t *state,
+                                                   const uint8_t *in, size_t inlen)
+{
+    psa_status_t status = psa_driver_wrapper_xof_update(state, in, inlen);
+    if (status != PSA_SUCCESS) {
+        tf_psa_crypto_pqcp_shake_failed(status);
+    }
+}
+
+static inline void tf_psa_crypto_pqcp_shake_output(psa_xof_operation_t *state,
+                                                   uint8_t *out, size_t outlen)
+{
+    psa_status_t status = psa_driver_wrapper_xof_output(state, out, outlen);
+    if (status != PSA_SUCCESS) {
+        memset(out, 0, outlen);
+        tf_psa_crypto_pqcp_shake_failed(status);
+    }
+}
+
 typedef psa_xof_operation_t mld_shake128ctx;
 
 static inline void mld_shake128_init(mld_shake128ctx *state)
 {
-    memset(state, 0, sizeof(*state));
-    (void) psa_driver_wrapper_xof_setup(state, PSA_ALG_SHAKE128);
+    tf_psa_crypto_pqcp_shake_setup(state, PSA_ALG_SHAKE128);
 }
 
 static inline void mld_shake128_absorb(mld_shake128ctx *state,
                                        const uint8_t *in, size_t inlen)
 {
-    (void) psa_driver_wrapper_xof_update(state, in, inlen);
+    tf_psa_crypto_pqcp_shake_update(state, in, inlen);
 }
 
 static inline void mld_shake128_finalize(mld_shake128ctx *state)
@@ -62,7 +93,7 @@ static inline void mld_shake128_finalize(mld_shake128ctx *state)
 static inline void mld_shake128_squeeze(uint8_t *out, size_t outlen,
                                         mld_shake128ctx *state)
 {
-    (void) psa_driver_wrapper_xof_output(state, out, outlen);
+    tf_psa_crypto_pqcp_shake_output(state, out, outlen);
 }
 
 static inline void mld_shake128_release(mld_shake128ctx *state)
@@ -74,14 +105,13 @@ typedef psa_xof_operation_t mld_shake256ctx;
 
 static inline void mld_shake256_init(mld_shake256ctx *state)
 {
-    memset(state, 0, sizeof(*state));
-    (void) psa_driver_wrapper_xof_setup(state, PSA_ALG_SHAKE256);
+    tf_psa_crypto_pqcp_shake_setup(state, PSA_ALG_SHAKE256);
 }
 
 static inline void mld_shake256_absorb(mld_shake256ctx *state,
                                        const uint8_t *in, size_t inlen)
 {
-    (void) psa_driver_wrapper_xof_update(state, in, inlen);
+    tf_psa_crypto_pqcp_shake_update(state, in, inlen);
 }
 
 static inline void mld_shake256_finalize(mld_shake256ctx *state)
@@ -92,7 +122,7 @@ static inline void mld_shake256_finalize(mld_shake256ctx *state)
 static inline void mld_shake256_squeeze(uint8_t *out, size_t outlen,
                                         mld_shake256ctx *state)
 {
-    (void) psa_driver_wrapper_xof_output(state, out, outlen);
+    tf_psa_crypto_pqcp_shake_output(state, out, outlen);
 }
 
 static inline void mld_shake256_release(mld_shake256ctx *state)

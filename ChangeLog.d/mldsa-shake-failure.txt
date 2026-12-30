@@ -1,0 +1,4 @@
+Bugfix
+   * Report an error if a third-party SHAKE driver fails during an ML-DSA
+     operation. Previously, such failures were ignored, and key expansion
+     could return success with an invalid key. Fixes #744.

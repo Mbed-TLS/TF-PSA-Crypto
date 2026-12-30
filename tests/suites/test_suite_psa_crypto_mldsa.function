@@ -10,6 +10,7 @@
 #include <wrap_mldsa_native.h>
 #include <pqcp_buffer_alloc.h>
 #include <psa_crypto_mldsa.h>
+#include <test/drivers/xof.h>
 
 typedef enum {
     PKF_SEED,
@@ -1627,5 +1628,131 @@ void poison_verify_multipart_finish(int poison_mode, int64_t poison_bytes,
                                  PSA_ERROR_INVALID_ARGUMENT);
 exit:
     poison_cleanup();
+}
+/* END_CASE */
+
+/* BEGIN_CASE depends_on:PSA_CRYPTO_DRIVER_TEST:TF_PSA_CRYPTO_PQCP_MLDSA_87_ENABLED:!TF_PSA_CRYPTO_PQCP_OWN_SHAKE */
+/* Check that a failure of the SHAKE driver is reported by every ML-DSA
+ * entry point that uses SHAKE. */
+void xof_driver_failure(data_t *seed, data_t *message)
+{
+    /* A status that the ML-DSA code doesn't return by itself. */
+    const psa_status_t forced = PSA_ERROR_COMMUNICATION_FAILURE;
+    const psa_algorithm_t alg = PSA_ALG_DETERMINISTIC_ML_DSA;
+    psa_key_attributes_t prv_attr = PSA_KEY_ATTRIBUTES_INIT;
+    psa_key_attributes_t pub_attr = PSA_KEY_ATTRIBUTES_INIT;
+    tf_psa_crypto_mldsa_operation_t operation;
+    memset(&operation, 0, sizeof(operation));
+    uint8_t *joined = NULL;
+    uint8_t *pub = NULL;
+    uint8_t *sig = NULL;
+    uint8_t *out = NULL;
+    const size_t joined_size = TF_PSA_CRYPTO_PQCP_MLDSA_SEED_SIZE + MLDSA87_SECRETKEYBYTES;
+    const size_t pub_size = MLDSA87_PUBLICKEYBYTES;
+    const size_t sig_size = MLDSA87_BYTES;
+    size_t length = 0;
+
+    PSA_INIT();
+    TEST_CALLOC(joined, joined_size);
+    TEST_CALLOC(pub, pub_size);
+    TEST_CALLOC(sig, sig_size);
+    TEST_CALLOC(out, joined_size);
+    psa_set_key_type(&prv_attr, PSA_KEY_TYPE_ML_DSA_KEY_PAIR);
+    psa_set_key_bits(&prv_attr, 87);
+    psa_set_key_type(&pub_attr, PSA_KEY_TYPE_ML_DSA_PUBLIC_KEY);
+    psa_set_key_bits(&pub_attr, 87);
+
+    /* Prepare valid data while the driver works. */
+    PSA_ASSERT(tf_psa_crypto_mldsa_expand_private_key(
+                   87, seed->x, seed->len, joined, joined_size, &length));
+    PSA_ASSERT(tf_psa_crypto_mldsa_export_public_key(
+                   &prv_attr, seed->x, seed->len, pub, pub_size, &length));
+    PSA_ASSERT(tf_psa_crypto_mldsa_sign_message(
+                   &prv_attr, seed->x, seed->len, alg,
+                   message->x, message->len, sig, sig_size, &length));
+
+    /* Key management */
+    mbedtls_test_driver_xof_hooks.forced_status = forced;
+    TEST_EQUAL(tf_psa_crypto_mldsa_expand_private_key(
+                   87, seed->x, seed->len, out, joined_size, &length), forced);
+    TEST_EQUAL(length, 0);
+    TEST_EQUAL(tf_psa_crypto_mldsa_export_public_key(
+                   &prv_attr, seed->x, seed->len, out, pub_size, &length), forced);
+    TEST_EQUAL(tf_psa_crypto_mldsa_export_public_key(
+                   &prv_attr, joined, joined_size, out, pub_size, &length), forced);
+
+    /* One-shot sign and verify */
+    TEST_EQUAL(tf_psa_crypto_mldsa_sign_message(
+                   &prv_attr, seed->x, seed->len, alg,
+                   message->x, message->len, out, sig_size, &length), forced);
+    TEST_EQUAL(length, 0);
+    TEST_ASSERT(mbedtls_test_buffer_is_all_zero(out, sig_size));
+    TEST_EQUAL(tf_psa_crypto_mldsa_sign_message(
+                   &prv_attr, joined, joined_size, alg,
+                   message->x, message->len, out, sig_size, &length), forced);
+    TEST_EQUAL(length, 0);
+    TEST_ASSERT(mbedtls_test_buffer_is_all_zero(out, sig_size));
+    TEST_EQUAL(tf_psa_crypto_mldsa_verify_message(
+                   &pub_attr, pub, pub_size, alg,
+                   message->x, message->len, sig, sig_size), forced);
+
+    /* Failure in each step of a multipart signature */
+    for (int step = 0; step < 3; step++) {
+        mbedtls_test_set_step(step);
+        mbedtls_test_driver_xof_hooks.forced_status = step == 0 ? forced : PSA_SUCCESS;
+        TEST_EQUAL(tf_psa_crypto_mldsa_sign_setup(
+                       &operation, &prv_attr, joined, joined_size, alg),
+                   mbedtls_test_driver_xof_hooks.forced_status);
+        if (step >= 1) {
+            mbedtls_test_driver_xof_hooks.forced_status = step == 1 ? forced : PSA_SUCCESS;
+            TEST_EQUAL(tf_psa_crypto_mldsa_update(&operation, message->x, message->len),
+                       mbedtls_test_driver_xof_hooks.forced_status);
+        }
+        if (step >= 2) {
+            mbedtls_test_driver_xof_hooks.forced_status = forced;
+            TEST_EQUAL(tf_psa_crypto_mldsa_sign_finish(
+                           &operation, joined, joined_size,
+                           out, sig_size, &length), forced);
+            TEST_EQUAL(length, 0);
+            TEST_ASSERT(mbedtls_test_buffer_is_all_zero(out, sig_size));
+        }
+        mbedtls_test_driver_xof_hooks.forced_status = PSA_SUCCESS;
+        PSA_ASSERT(tf_psa_crypto_mldsa_abort(&operation));
+    }
+
+    /* Failure in each step of a multipart verification */
+    for (int step = 0; step < 3; step++) {
+        mbedtls_test_set_step(10 + step);
+        mbedtls_test_driver_xof_hooks.forced_status = step == 0 ? forced : PSA_SUCCESS;
+        TEST_EQUAL(tf_psa_crypto_mldsa_verify_setup(
+                       &operation, &pub_attr, pub, pub_size, alg),
+                   mbedtls_test_driver_xof_hooks.forced_status);
+        if (step >= 1) {
+            mbedtls_test_driver_xof_hooks.forced_status = step == 1 ? forced : PSA_SUCCESS;
+            TEST_EQUAL(tf_psa_crypto_mldsa_update(&operation, message->x, message->len),
+                       mbedtls_test_driver_xof_hooks.forced_status);
+        }
+        if (step >= 2) {
+            mbedtls_test_driver_xof_hooks.forced_status = forced;
+            TEST_EQUAL(tf_psa_crypto_mldsa_verify_finish(
+                           &operation, pub, pub_size, sig, sig_size), forced);
+        }
+        mbedtls_test_driver_xof_hooks.forced_status = PSA_SUCCESS;
+        PSA_ASSERT(tf_psa_crypto_mldsa_abort(&operation));
+    }
+
+    /* A past failure must not affect later operations. */
+    PSA_ASSERT(tf_psa_crypto_mldsa_verify_message(
+                   &pub_attr, pub, pub_size, alg,
+                   message->x, message->len, sig, sig_size));
+
+exit:
+    mbedtls_test_driver_xof_hooks = mbedtls_test_driver_xof_hooks_init();
+    tf_psa_crypto_mldsa_abort(&operation);
+    mbedtls_free(joined);
+    mbedtls_free(pub);
+    mbedtls_free(sig);
+    mbedtls_free(out);
+    PSA_DONE();
 }
 /* END_CASE */
