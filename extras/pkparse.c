@@ -698,7 +698,36 @@ static int pk_parse_key_sec1_der(mbedtls_pk_context *pk,
         }
     }
 
-    if (!pubkey_done) {
+    if (pubkey_done) {
+        /*
+         * RFC 5915 section 3 says publicKey is "the elliptic curve public key
+         * associated with the private key", so a file that carries some other
+         * point is malformed.  Nothing checked that so far: the point from the
+         * file went straight into the context and came back out of
+         * mbedtls_pk_write_pubkey_der() as this key's public key.
+         *
+         * Derive the public key from the private one and compare.  Both values
+         * are public, so a plain comparison is fine here.
+         */
+        unsigned char from_file[MBEDTLS_PK_MAX_EC_PUBKEY_RAW_LEN];
+        size_t from_file_len = pk->pub_raw_len;
+
+        memcpy(from_file, pk->pub_raw, from_file_len);
+        pk->pub_raw_len = 0;   /* so that the call below really derives it */
+
+        if ((ret = mbedtls_pk_set_pubkey_from_prv(pk)) != 0) {
+            mbedtls_platform_zeroize(from_file, sizeof(from_file));
+            return ret;
+        }
+
+        if (from_file_len != pk->pub_raw_len ||
+            memcmp(from_file, pk->pub_raw, from_file_len) != 0) {
+            mbedtls_platform_zeroize(from_file, sizeof(from_file));
+            return MBEDTLS_ERR_PK_KEY_INVALID_FORMAT;
+        }
+
+        mbedtls_platform_zeroize(from_file, sizeof(from_file));
+    } else {
         if ((ret = mbedtls_pk_set_pubkey_from_prv(pk)) != 0) {
             return ret;
         }

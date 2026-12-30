@@ -1,0 +1,7 @@
+Bugfix
+   * Reject an SEC1 EC private key whose optional publicKey field does not
+     match the public key derived from the private scalar. RFC 5915 defines
+     that field as the public key associated with the private key, but
+     mbedtls_pk_parse_key() accepted any point on the curve and kept it, so
+     a key holding one private scalar and another key's public point loaded
+     as valid and mbedtls_pk_write_pubkey_der() returned the wrong point.
