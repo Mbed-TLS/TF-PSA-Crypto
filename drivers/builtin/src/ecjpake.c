@@ -20,6 +20,10 @@
 
 #include <string.h>
 
+#if defined(MBEDTLS_TEST_HOOKS)
+void (*mbedtls_ecjpake_test_hook_kx_wiped)(const unsigned char *kx, size_t len) = NULL;
+#endif
+
 /*
  * Convert a mbedtls_ecjpake_role to identifier string
  */
@@ -783,6 +787,12 @@ int mbedtls_ecjpake_derive_secret(mbedtls_ecjpake_context *ctx,
                                                  kx, x_bytes, buf));
 
 cleanup:
+    mbedtls_platform_zeroize(kx, sizeof(kx));
+#if defined(MBEDTLS_TEST_HOOKS)
+    if (mbedtls_ecjpake_test_hook_kx_wiped != NULL) {
+        mbedtls_ecjpake_test_hook_kx_wiped(kx, sizeof(kx));
+    }
+#endif
     mbedtls_ecp_point_free(&K);
 
     return ret;

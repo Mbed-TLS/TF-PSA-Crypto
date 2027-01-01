@@ -286,6 +286,12 @@ int mbedtls_ecjpake_self_test(int verbose);
 
 #endif /* MBEDTLS_SELF_TEST */
 
+#if defined(MBEDTLS_TEST_HOOKS)
+/* Called with kx[] just after the wipe, while the buffer is still live.
+ * NULL unless an invasive test sets it. */
+extern void (*mbedtls_ecjpake_test_hook_kx_wiped)(const unsigned char *kx, size_t len);
+#endif /* MBEDTLS_TEST_HOOKS */
+
 #endif /* MBEDTLS_DECLARE_PRIVATE_IDENTIFIERS */
 
 #ifdef __cplusplus
