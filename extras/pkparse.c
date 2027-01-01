@@ -601,6 +601,8 @@ static int pk_parse_key_sec1_der(mbedtls_pk_context *pk,
     unsigned char *d;
     unsigned char *end = p + keylen;
     unsigned char *end2;
+    const unsigned char *unread_pub = NULL;
+    size_t unread_pub_len = 0;
 
     /*
      * RFC 5915, or SEC1 Appendix C.4
@@ -692,6 +694,8 @@ static int pk_parse_key_sec1_der(mbedtls_pk_context *pk,
                 if (ret != MBEDTLS_ERR_ECP_FEATURE_UNAVAILABLE) {
                     return MBEDTLS_ERR_PK_KEY_INVALID_FORMAT;
                 }
+                unread_pub = p;
+                unread_pub_len = (size_t) (end2 - p);
             }
         } else if (ret != MBEDTLS_ERR_ASN1_UNEXPECTED_TAG) {
             return MBEDTLS_ERROR_ADD(MBEDTLS_ERR_PK_KEY_INVALID_FORMAT, ret);
@@ -730,6 +734,26 @@ static int pk_parse_key_sec1_der(mbedtls_pk_context *pk,
     } else {
         if ((ret = mbedtls_pk_set_pubkey_from_prv(pk)) != 0) {
             return ret;
+        }
+
+        /*
+         * A compressed publicKey that this build cannot load (because
+         * MBEDTLS_PK_PARSE_EC_COMPRESSED is disabled) can still be checked
+         * without decompressing it: it must carry the X coordinate of the
+         * derived point, and its prefix (0x02 or 0x03) must match the
+         * parity of the derived Y coordinate. Other unsupported encodings
+         * are still ignored, as before.
+         */
+        if (unread_pub != NULL && unread_pub_len > 0 &&
+            (unread_pub[0] == 0x02 || unread_pub[0] == 0x03) &&
+            pk->pub_raw_len % 2 == 1 && pk->pub_raw[0] == 0x04) {
+            size_t coord_len = (pk->pub_raw_len - 1) / 2;
+
+            if (unread_pub_len != 1 + coord_len ||
+                memcmp(unread_pub + 1, pk->pub_raw + 1, coord_len) != 0 ||
+                (unread_pub[0] & 1) != (pk->pub_raw[pk->pub_raw_len - 1] & 1)) {
+                return MBEDTLS_ERR_PK_KEY_INVALID_FORMAT;
+            }
         }
     }
 

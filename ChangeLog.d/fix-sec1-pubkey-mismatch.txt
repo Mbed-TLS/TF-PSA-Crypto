@@ -5,3 +5,5 @@ Bugfix
      mbedtls_pk_parse_key() accepted any point on the curve and kept it, so
      a key holding one private scalar and another key's public point loaded
      as valid and mbedtls_pk_write_pubkey_der() returned the wrong point.
+     A compressed publicKey is checked too, including when
+     MBEDTLS_PK_PARSE_EC_COMPRESSED is disabled.
