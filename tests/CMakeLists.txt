@@ -311,6 +311,39 @@ function(tf_psa_crypto_add_test_suite suite_name)
         )
     endif()
 
+    if(data_name STREQUAL "p256m")
+        # Only the dedicated p256-m test target contains the p256-m test hooks.
+        set(p256m_observer "${TF_PSA_CRYPTO_TARGET_PREFIX}p256m_wipe_observer")
+        add_library(${p256m_observer} OBJECT
+            ${PROJECT_SOURCE_DIR}/drivers/p256-m/p256-m/p256-m.c)
+        tf_psa_crypto_set_base_compile_options(${p256m_observer})
+        tf_psa_crypto_set_config_files_compile_definitions(${p256m_observer})
+        target_compile_definitions(${p256m_observer} PRIVATE
+            MBEDTLS_P256M_TEST_HOOKS)
+        if(GEN_FILES)
+            add_dependencies(${p256m_observer}
+                ${TF_PSA_CRYPTO_TARGET_PREFIX}libtfpsacrypto_generated_files_target)
+        endif()
+        if(TF_PSA_CRYPTO_TEST_DRIVER)
+            add_dependencies(${p256m_observer}
+                ${TF_PSA_CRYPTO_TEST_DRIVER_GENERATION_TARGETS})
+        endif()
+        get_target_property(_p256m_includes
+            ${TF_PSA_CRYPTO_TARGET_PREFIX}p256-m INCLUDE_DIRECTORIES)
+        if(NOT _p256m_includes)
+            message(FATAL_ERROR "p256-m include directories are missing")
+        endif()
+        target_include_directories(${p256m_observer} PRIVATE ${_p256m_includes})
+        set_property(TARGET ${p256m_observer} PROPERTY POSITION_INDEPENDENT_CODE ON)
+        target_sources(test_suite_${data_name} PRIVATE
+            $<TARGET_OBJECTS:${p256m_observer}>)
+        add_dependencies(test_suite_${data_name} ${p256m_observer})
+        target_compile_definitions(test_suite_${data_name} PRIVATE
+            MBEDTLS_P256M_TEST_HOOKS)
+        target_include_directories(test_suite_${data_name} PRIVATE
+            ${PROJECT_SOURCE_DIR}/drivers/p256-m/p256-m)
+    endif()
+
     if(${data_name} MATCHES ${SKIP_TEST_SUITES_REGEX})
         message(STATUS "The test suite ${data_name} will not be executed.")
     else()

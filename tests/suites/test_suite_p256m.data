@@ -1,0 +1,11 @@
+P256-M public_from_private wipes a rejected scalar
+p256m_rejected_scalar_wiped:0
+
+P256-M ECDSA sign wipes nonce k on private-key rejection
+p256m_rejected_scalar_wiped:1
+
+P256-M ECDSA sign wipes scalar t4 on private-key rejection
+p256m_rejected_scalar_wiped:2
+
+P256-M ECDSA sign wipes k and t4 when random generation fails
+p256m_sign_rng_failure_wipes:

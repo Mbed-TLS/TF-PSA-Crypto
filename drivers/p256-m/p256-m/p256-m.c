@@ -20,6 +20,28 @@
  */
 #define zeroize mbedtls_platform_zeroize
 
+/* Only the dedicated p256-m test target contains these hooks. */
+#if defined(MBEDTLS_P256M_TEST_HOOKS)
+#include "p256-m_invasive.h"
+
+void (*p256m_test_hook_buffer_wiped)(const char *which,
+                                     const unsigned char *buf,
+                                     size_t len) = NULL;
+
+int (*p256m_test_hook_generate_random)(uint8_t *output,
+                                       unsigned output_size) = NULL;
+
+/* Called immediately after a wipe, while buf is still live. */
+static void p256m_note_wiped(const char *which, const void *buf, size_t len)
+{
+    if (p256m_test_hook_buffer_wiped != NULL) {
+        p256m_test_hook_buffer_wiped(which,
+                                     (const unsigned char *) buf,
+                                     len);
+    }
+}
+#endif
+
 /*
  * Helpers to test constant-time behaviour with valgrind or MemSan.
  *
@@ -1264,6 +1286,11 @@ static int scalar_from_bytes(uint32_t s[8], const uint8_t p[32])
 int p256_generate_random(uint8_t *output, unsigned output_size)
 {
     int ret;
+#if defined(MBEDTLS_P256M_TEST_HOOKS)
+    if (p256m_test_hook_generate_random != NULL) {
+        return p256m_test_hook_generate_random(output, output_size);
+    }
+#endif
     ret = psa_generate_random(output, output_size);
 
     if (ret != 0){
@@ -1438,16 +1465,19 @@ int p256_ecdsa_sign(uint8_t sig[64], const uint8_t priv[32],
      */
     int ret;
 
-    /* Temporary buffers - the first two are mostly stable, so have names */
-    uint32_t xr[8], k[8], t3[8], t4[8];
+    /* k and t4 may still be untouched if random generation fails first. */
+    uint32_t xr[8], t3[8];
+    uint32_t k[8] = { 0 };
+    uint32_t t4[8] = { 0 };
 
     /* 1. Set ephemeral keypair */
     uint8_t *kb = (uint8_t *) t4;
-    /* kb will be erased by re-using t4 for dU - if we exit before that, we
-     * haven't read the private key yet so we kb isn't sensitive yet */
+    /* kb aliases t4. k and t4 are wiped on every exit. */
     ret = scalar_gen_with_pub(kb, k, xr, t3);   /* xr = x_coord(k * G) */
-    if (ret != 0)
-        return P256_RANDOM_FAILED;
+    if (ret != 0) {
+        ret = P256_RANDOM_FAILED;
+        goto cleanup;
+    }
     m256_prep(k, &p256_n);
 
     /* 2. Convert xr to an integer */
@@ -1457,8 +1487,10 @@ int p256_ecdsa_sign(uint8_t sig[64], const uint8_t priv[32],
     ecdsa_m256_mod_n(xr);    /* xr = int(xr) mod n */
 
     /* xr is public data so it's OK to use a branch */
-    if (u256_diff0(xr) == 0)
-        return P256_RANDOM_FAILED;
+    if (u256_diff0(xr) == 0) {
+        ret = P256_RANDOM_FAILED;
+        goto cleanup;
+    }
 
     u256_to_bytes(sig, xr);
 
@@ -1470,30 +1502,40 @@ int p256_ecdsa_sign(uint8_t sig[64], const uint8_t priv[32],
     ecdsa_m256_from_hash(t3, hash, hlen);   /* t3 = e */
 
     /* 6. Compute s = k^-1 * (e + r * dU) */
-
-    /* Note: dU will be erased by re-using t4 for the value of s (public) */
     ret = scalar_from_bytes(t4, priv);   /* t4 = dU (integer domain) */
     CT_UNPOISON(&ret, sizeof ret); /* Result of input validation */
-    if (ret != 0)
-        return P256_INVALID_PRIVKEY;
+    if (ret != 0) {
+        ret = P256_INVALID_PRIVKEY;
+        goto cleanup;
+    }
     m256_prep(t4, &p256_n);         /* t4 = dU (Montgomery domain) */
 
     m256_inv(k, k, &p256_n);        /* k^-1 */
     m256_mul(t4, xr, t4, &p256_n);  /* t4 = r * dU */
     m256_add(t4, t3, t4, &p256_n);  /* t4 = e + r * dU */
     m256_mul(t4, k, t4, &p256_n);   /* t4 = s = k^-1 * (e + r * dU) */
-    zeroize(k, sizeof k);
 
     /* 7. Output s (r already outputed at step 3) */
     CT_UNPOISON(t4, 32);
     if (u256_diff0(t4) == 0) {
         /* undo early output of r */
         u256_to_bytes(sig, t4);
-        return P256_RANDOM_FAILED;
+        ret = P256_RANDOM_FAILED;
+        goto cleanup;
     }
     m256_to_bytes(sig + 32, t4, &p256_n);
 
-    return P256_SUCCESS;
+    ret = P256_SUCCESS;
+cleanup:
+    zeroize(k, sizeof k);
+#if defined(MBEDTLS_P256M_TEST_HOOKS)
+    p256m_note_wiped("k", k, sizeof k);
+#endif
+    zeroize(t4, sizeof t4);
+#if defined(MBEDTLS_P256M_TEST_HOOKS)
+    p256m_note_wiped("t4", t4, sizeof t4);
+#endif
+    return ret;
 }
 
 /*
@@ -1600,8 +1642,13 @@ int p256_public_from_private(uint8_t pub[64], const uint8_t priv[32])
     uint32_t s[8];
 
     ret = scalar_from_bytes(s, priv);
-    if (ret != 0)
+    if (ret != 0) {
+        zeroize(s, sizeof s);
+#if defined(MBEDTLS_P256M_TEST_HOOKS)
+        p256m_note_wiped("s", s, sizeof s);
+#endif
         return P256_INVALID_PRIVKEY;
+    }
 
     /* compute and ouput the associated public key */
     uint32_t x[8], y[8];

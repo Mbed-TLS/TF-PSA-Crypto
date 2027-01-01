@@ -1,0 +1,159 @@
+/* BEGIN_HEADER */
+#include "p256-m.h"
+#include "p256-m_invasive.h"
+#include "test/psa_crypto_helpers.h"
+
+#include <string.h>
+
+#if defined(MBEDTLS_PSA_P256M_DRIVER_ENABLED)
+typedef struct {
+    int saw;
+    int all_zero;
+} p256m_wipe_obs;
+
+/* 32 0xff bytes are above n, so scalar_from_bytes() rejects them after
+ * writing them out. PSA import rejects this key. */
+static const uint8_t p256m_invalid_priv[32] = {
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+};
+static const uint8_t p256m_hash[32] = { 1 };
+
+static int p256m_rng_calls;
+
+/* First call: return a candidate above n, so the signer retries after
+ * writing it into k and t4. Second call: fail. */
+static int p256m_rng_reject_then_fail(uint8_t *output, unsigned output_size)
+{
+    if (p256m_rng_calls++ == 0) {
+        memset(output, 0xff, output_size);
+        return P256_SUCCESS;
+    }
+    return P256_RANDOM_FAILED;
+}
+
+static p256m_wipe_obs p256m_obs_s;
+static p256m_wipe_obs p256m_obs_k;
+static p256m_wipe_obs p256m_obs_t4;
+
+static void p256m_record_wipe(const char *which,
+                              const unsigned char *buf,
+                              size_t len)
+{
+    p256m_wipe_obs *obs = NULL;
+    size_t i;
+    int zero = (len == 32);
+
+    for (i = 0; i < len; i++) {
+        if (buf[i] != 0) {
+            zero = 0;
+        }
+    }
+    if (strcmp(which, "s") == 0) {
+        obs = &p256m_obs_s;
+    } else if (strcmp(which, "k") == 0) {
+        obs = &p256m_obs_k;
+    } else if (strcmp(which, "t4") == 0) {
+        obs = &p256m_obs_t4;
+    }
+    if (obs == NULL) {
+        return;
+    }
+    obs->saw++;
+    obs->all_zero = zero;
+}
+
+static void p256m_reset_obs(void)
+{
+    memset(&p256m_obs_s, 0, sizeof(p256m_obs_s));
+    memset(&p256m_obs_k, 0, sizeof(p256m_obs_k));
+    memset(&p256m_obs_t4, 0, sizeof(p256m_obs_t4));
+    p256m_rng_calls = 0;
+    p256m_test_hook_buffer_wiped = p256m_record_wipe;
+}
+#endif /* MBEDTLS_PSA_P256M_DRIVER_ENABLED */
+/* END_HEADER */
+
+/* BEGIN_DEPENDENCIES
+ * depends_on:MBEDTLS_PSA_P256M_DRIVER_ENABLED
+ * END_DEPENDENCIES
+ */
+
+/* BEGIN_CASE */
+void p256m_rejected_scalar_wiped(int which)
+{
+#if defined(MBEDTLS_PSA_P256M_DRIVER_ENABLED)
+    uint8_t pub[64];
+    uint8_t sig[64];
+    p256m_wipe_obs *obs = NULL;
+    int ret = 0;
+    int psa_up = 0;
+
+    p256m_reset_obs();
+
+    if (which == 0) {
+        ret = p256_public_from_private(pub, p256m_invalid_priv);
+        obs = &p256m_obs_s;
+    } else if (which == 1 || which == 2) {
+        PSA_INIT();
+        psa_up = 1;
+        ret = p256_ecdsa_sign(sig, p256m_invalid_priv,
+                              p256m_hash, sizeof(p256m_hash));
+        obs = (which == 1) ? &p256m_obs_k : &p256m_obs_t4;
+    } else {
+        TEST_FAIL("bad which");
+    }
+
+    /* Direct driver call. Normal PSA import rejects this private key. */
+    TEST_EQUAL(ret, P256_INVALID_PRIVKEY);
+    TEST_EQUAL(obs->saw, 1);
+    TEST_EQUAL(obs->all_zero, 1);
+#else
+    (void) which;
+    TEST_FAIL("p256-m driver is not built");
+#endif
+
+exit:
+#if defined(MBEDTLS_PSA_P256M_DRIVER_ENABLED)
+    p256m_test_hook_buffer_wiped = NULL;
+    if (psa_up) {
+        PSA_DONE();
+    }
+#endif
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void p256m_sign_rng_failure_wipes()
+{
+#if defined(MBEDTLS_PSA_P256M_DRIVER_ENABLED)
+    uint8_t sig[64];
+    int ret;
+
+    p256m_reset_obs();
+    /* The rejected candidate leaves 0xff bytes in t4 and the rejected
+     * scalar in k. The second draw fails before the private key
+     * is read, so only the cleanup path can clear them. */
+    p256m_test_hook_generate_random = p256m_rng_reject_then_fail;
+    ret = p256_ecdsa_sign(sig, p256m_invalid_priv,
+                          p256m_hash, sizeof(p256m_hash));
+
+    TEST_EQUAL(ret, P256_RANDOM_FAILED);
+    TEST_EQUAL(p256m_rng_calls, 2);
+    TEST_EQUAL(p256m_obs_k.saw, 1);
+    TEST_EQUAL(p256m_obs_k.all_zero, 1);
+    TEST_EQUAL(p256m_obs_t4.saw, 1);
+    TEST_EQUAL(p256m_obs_t4.all_zero, 1);
+#else
+    TEST_FAIL("p256-m driver is not built");
+#endif
+
+exit:
+#if defined(MBEDTLS_PSA_P256M_DRIVER_ENABLED)
+    p256m_test_hook_generate_random = NULL;
+    p256m_test_hook_buffer_wiped = NULL;
+#endif
+}
+/* END_CASE */
