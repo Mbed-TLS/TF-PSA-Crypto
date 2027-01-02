@@ -1,0 +1,8 @@
+Security
+   * Zeroize the temporary buffer of mbedtls_pem_write_buffer() before
+     freeing it. Previously, writing a private key in PEM format, for example
+     with mbedtls_pk_write_key_pem(), left a base64 copy of the key in freed
+     heap memory.
+   * Zeroize the stack buffer containing the key derived from the password in
+     mbedtls_pkcs5_pbes2_ext(), which is used when parsing an encrypted
+     PKCS#8 private key.
