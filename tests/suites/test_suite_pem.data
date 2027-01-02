@@ -19,6 +19,12 @@ mbedtls_pem_write_buffer:"-----START TEST-----\n":"-----END TEST-----\n":"000102
 PEM write length reporting
 mbedtls_pem_write_buffer_lengths
 
+PEM write zeroizes its base64 buffer (one line)
+mbedtls_pem_write_buffer_zeroize:32
+
+PEM write zeroizes its base64 buffer (several lines)
+mbedtls_pem_write_buffer_zeroize:256
+
 PEM read (unencrypted, valid)
 mbedtls_pem_read_buffer:"^":"$":"^\nTWJlZCBUTFM=\n$":"":0:"4d62656420544c53"
 

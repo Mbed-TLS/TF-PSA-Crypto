@@ -2,6 +2,47 @@
 #include "mbedtls/base64.h"
 #include "mbedtls/pem.h"
 #include "mbedtls/private/aes.h"
+
+/* Whether the test code can replace the allocation functions at runtime and
+ * then go back to the default ones. */
+#if defined(MBEDTLS_PEM_WRITE_C) && \
+    defined(MBEDTLS_PLATFORM_MEMORY) && \
+    !defined(MBEDTLS_PLATFORM_CALLOC_MACRO) && \
+    !defined(MBEDTLS_PLATFORM_FREE_MACRO) && \
+    !defined(MBEDTLS_PLATFORM_NO_STD_FUNCTIONS) && \
+    !defined(MBEDTLS_MEMORY_BUFFER_ALLOC_C)
+#define TEST_PEM_WRITE_ALLOC_HOOKS
+
+/* The latest block allocated through alloc_hook_calloc() and not freed yet. */
+static unsigned char *alloc_hook_block = NULL;
+static size_t alloc_hook_size = 0;
+/* Number of calls to alloc_hook_calloc(). */
+static size_t alloc_hook_calls = 0;
+/* Number of nonzero bytes in alloc_hook_block when it was freed. */
+static size_t alloc_hook_nonzero = 0;
+
+static void *alloc_hook_calloc(size_t n, size_t size)
+{
+    void *ptr = MBEDTLS_PLATFORM_STD_CALLOC(n, size);
+    alloc_hook_block = ptr;
+    alloc_hook_size = n * size;
+    ++alloc_hook_calls;
+    return ptr;
+}
+
+static void alloc_hook_free(void *ptr)
+{
+    if (ptr != NULL && ptr == alloc_hook_block) {
+        for (size_t i = 0; i < alloc_hook_size; i++) {
+            if (alloc_hook_block[i] != 0) {
+                ++alloc_hook_nonzero;
+            }
+        }
+        alloc_hook_block = NULL;
+    }
+    MBEDTLS_PLATFORM_STD_FREE(ptr);
+}
+#endif
 /* END_HEADER */
 
 /* BEGIN_CASE depends_on:MBEDTLS_PEM_WRITE_C */
@@ -57,6 +98,37 @@ void mbedtls_pem_write_buffer_lengths()
             TEST_EQUAL(buf[i], 1);
         }
     }
+}
+/* END_CASE */
+
+/* BEGIN_CASE depends_on:TEST_PEM_WRITE_ALLOC_HOOKS */
+void mbedtls_pem_write_buffer_zeroize(int der_len)
+{
+    unsigned char data[256];
+    unsigned char buf[1024];
+    size_t olen;
+    int ret;
+
+    TEST_LE_U(der_len, sizeof(data));
+    memset(data, 0xa5, sizeof(data));
+
+    alloc_hook_block = NULL;
+    alloc_hook_calls = 0;
+    alloc_hook_nonzero = 0;
+    mbedtls_platform_set_calloc_free(alloc_hook_calloc, alloc_hook_free);
+
+    ret = mbedtls_pem_write_buffer("\n", "\n", data, der_len,
+                                   buf, sizeof(buf), &olen);
+    TEST_EQUAL(ret, 0);
+
+    /* The base64 copy of the input must be wiped before it is freed. */
+    TEST_EQUAL(alloc_hook_calls, 1);
+    TEST_ASSERT(alloc_hook_block == NULL);
+    TEST_EQUAL(alloc_hook_nonzero, 0);
+
+exit:
+    mbedtls_platform_set_calloc_free(MBEDTLS_PLATFORM_STD_CALLOC,
+                                     MBEDTLS_PLATFORM_STD_FREE);
 }
 /* END_CASE */
 
