@@ -216,6 +216,7 @@ int mbedtls_pkcs5_pbes2_ext(const mbedtls_asn1_buf *pbe_params,
     }
 
 exit:
+    mbedtls_platform_zeroize(key, sizeof(key));
     mbedtls_cipher_free(&cipher_ctx);
 
     return ret;
